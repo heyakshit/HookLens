@@ -1,0 +1,59 @@
+# HookLens
+
+**Webhook Inspection, Debugging & Replay Platform**
+
+HookLens is a web-based developer tool for capturing, inspecting, debugging, and replaying HTTP webhook requests.
+
+It helps developers understand incoming webhook events, troubleshoot failed deliveries, and test integrations by replaying previously captured requests.
+
+## The Problem
+
+Webhook debugging can be difficult when incoming events are not easily accessible, failures are hard to reproduce, or developers need to manually resend requests.
+
+HookLens aims to simplify this process by providing a centralized platform to capture webhook events, inspect their contents, replay requests, and analyze delivery responses.
+
+## Planned Features
+
+- Capture incoming webhook requests through unique endpoint URLs.
+- Store HTTP methods, headers, payloads, and timestamps.
+- Browse and search captured webhook events.
+- Inspect individual requests in detail.
+- Replay captured requests to configurable destination URLs.
+- Record replay status codes, response bodies, duration, and errors.
+- View replay attempts and their outcomes.
+
+## Tech Stack
+
+- Frontend: React + Vite
+- Backend: Node.js + Express
+- Database: PostgreSQL
+- ORM: Prisma (planned)
+- Styling: Tailwind CSS (planned)
+
+*The technology stack will be updated to reflect the actual implementation.*
+
+## Project Structure
+
+```text
+HookLens/
+├── frontend/
+├── backend/
+├── docs/
+├── README.md
+├── PROJECT_STATUS.md
+├── DECISIONS.md
+└── .gitignore
+```
+
+## Project Status
+
+Currently in initial development.
+
+See [PROJECT_STATUS.md](./PROJECT_STATUS.md) for implementation progress and upcoming tasks.
+
+## Project Scope
+
+The initial goal is to build a functional webhook capture, inspection, and replay workflow.
+
+Advanced features such as background queues, automated retry infrastructure, and distributed processing are outside the initial MVP scope.
+
