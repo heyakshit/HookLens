@@ -17,6 +17,11 @@ Build a webhook inspection, debugging, and replay platform.
 - Test backend APIs using Postman.
 - Avoid unnecessary complexity.
 
+## Local Frontend and Backend Integration
+- The Vite development server proxies `/api` requests to `http://localhost:5000`.
+- The React app uses relative `/api` paths, so local development does not need separate CORS configuration.
+- The frontend checks `GET /api/health` to display whether the backend is reachable.
+
 ## MVP Scope
 1. Capture incoming webhooks.
 2. Store webhook requests.

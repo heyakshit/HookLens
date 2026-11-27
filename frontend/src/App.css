@@ -67,3 +67,13 @@
   padding: 6px 12px;
   border-radius: 20px;
 }
+
+.badge-loading {
+  color: #92400e;
+  background: #fef3c7;
+}
+
+.badge-error {
+  color: #b91c1c;
+  background: #fee2e2;
+}

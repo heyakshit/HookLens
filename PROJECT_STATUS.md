@@ -1,21 +1,20 @@
 
 # HookLens - Project Status
 
-**Last Updated:** 26 November 2026
+**Last Updated:** 27 November 2026
 
 ## Current Phase
-Initial project setup
+Frontend and backend integration
 
 ## Completed
 - [x] Project directory created
 - [x] Git initialized locally
 - [x] Project folders created
 - [x] Initial documentation created
+- [x] Initialize Express backend with health-check endpoint
+- [x] Connect React frontend to backend health-check through Vite proxy
 
 ## Upcoming Tasks
-- [ ] Configure GitHub remote
-- [ ] Initialize Node.js backend
-- [ ] Set up Express server
 - [ ] Create webhook capture API
 - [ ] Test API using Postman
 - [ ] Integrate PostgreSQL

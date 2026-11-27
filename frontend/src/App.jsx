@@ -1,7 +1,42 @@
 
+import { useEffect, useState } from 'react'
 import './App.css'
 
 function App() {
+  const [health, setHealth] = useState({ status: 'loading', message: '' })
+
+  useEffect(() => {
+    let isCurrent = true
+
+    async function checkBackend() {
+      try {
+        const response = await fetch('/api/health')
+        const data = await response.json()
+
+        if (!response.ok) {
+          throw new Error(data.message || 'The backend returned an error.')
+        }
+
+        if (isCurrent) {
+          setHealth({ status: 'success', message: data.message })
+        }
+      } catch {
+        if (isCurrent) {
+          setHealth({
+            status: 'error',
+            message: 'Could not connect to the backend. Start the backend server and try again.',
+          })
+        }
+      }
+    }
+
+    checkBackend()
+
+    return () => {
+      isCurrent = false
+    }
+  }, [])
+
   return (
     <div className="app">
       <header className="header">
@@ -18,9 +53,15 @@ function App() {
         <div className="welcome-card">
           <h2>Welcome to HookLens</h2>
           <p>
-            Your webhook inspection platform is taking shape.
+            {health.status === 'loading' && 'Checking the backend connection...'}
+            {health.status === 'success' && health.message}
+            {health.status === 'error' && health.message}
           </p>
-          <span className="badge">Frontend initialized</span>
+          <span className={`badge badge-${health.status}`} role="status" aria-live="polite">
+            {health.status === 'loading' && 'Connecting to backend'}
+            {health.status === 'success' && 'Backend connected'}
+            {health.status === 'error' && 'Backend unavailable'}
+          </span>
         </div>
       </main>
     </div>
