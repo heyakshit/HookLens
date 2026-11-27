@@ -1,0 +1,69 @@
+
+.app {
+  min-height: 100vh;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 20px 8%;
+  border-bottom: 1px solid #e5e7eb;
+}
+
+.logo {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 700;
+}
+
+.status {
+  font-size: 13px;
+  color: #16a34a;
+  background: #dcfce7;
+  padding: 6px 12px;
+  border-radius: 20px;
+}
+
+.main {
+  max-width: 800px;
+  margin: 100px auto;
+  padding: 0 24px;
+  text-align: center;
+}
+
+.main h1 {
+  font-size: 42px;
+  margin-bottom: 16px;
+}
+
+.main > p {
+  color: #6b7280;
+  font-size: 17px;
+}
+
+.welcome-card {
+  margin-top: 60px;
+  padding: 35px;
+  border: 1px solid #e5e7eb;
+  border-radius: 12px;
+  text-align: left;
+}
+
+.welcome-card h2 {
+  font-size: 22px;
+}
+
+.welcome-card p {
+  color: #6b7280;
+  margin: 12px 0 20px;
+}
+
+.badge {
+  display: inline-block;
+  font-size: 13px;
+  color: #2563eb;
+  background: #dbeafe;
+  padding: 6px 12px;
+  border-radius: 20px;
+}
