@@ -20,7 +20,12 @@ Build a webhook inspection, debugging, and replay platform.
 ## Local Frontend and Backend Integration
 - The Vite development server proxies `/api` requests to `http://localhost:5000`.
 - The React app uses relative `/api` paths, so local development does not need separate CORS configuration.
-- The frontend checks `GET /api/health` to display whether the backend is reachable.
+- The frontend polls the events API every three seconds to display newly captured requests.
+
+## Initial Webhook Event Storage
+- Captured events use a bounded in-memory store (up to 500 events) until database persistence is implemented.
+- The API redacts common credential headers before storing captured request headers.
+- The store is cleared whenever the backend process restarts; it does not claim durable persistence.
 
 ## MVP Scope
 1. Capture incoming webhooks.

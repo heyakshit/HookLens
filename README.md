@@ -14,13 +14,14 @@ HookLens aims to simplify this process by providing a centralized platform to ca
 
 ## Planned Features
 
-- Capture incoming webhook requests through unique endpoint URLs.
-- Store HTTP methods, headers, payloads, and timestamps.
-- Browse and search captured webhook events.
-- Inspect individual requests in detail.
+- Create named inboxes and configurable public webhook endpoints.
 - Replay captured requests to configurable destination URLs.
 - Record replay status codes, response bodies, duration, and errors.
 - View replay attempts and their outcomes.
+
+## Current Functional Milestone
+
+The first webhook capture demo is implemented. Send JSON to `POST /api/inboxes/demo/webhooks` to capture an event, then browse it in the React dashboard. The initial event store is in memory and is cleared when the backend restarts. See [docs/WEBHOOK_CAPTURE.md](./docs/WEBHOOK_CAPTURE.md) for setup and Postman instructions.
 
 ## Tech Stack
 
