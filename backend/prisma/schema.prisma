@@ -11,3 +11,27 @@ generator client {
 datasource db {
   provider = "postgresql"
 }
+
+model WebhookInbox {
+  id        String         @id @default(uuid()) @db.Uuid
+  tokenHash String         @unique @db.Char(64)
+  name      String?
+  createdAt DateTime       @default(now()) @db.Timestamptz(6)
+  events    WebhookEvent[]
+}
+
+model WebhookEvent {
+  id          String       @id @default(uuid()) @db.Uuid
+  inboxId     String       @db.Uuid
+  method      String       @db.VarChar(16)
+  path        String       @db.Text
+  contentType String?
+  headers     Json         @db.JsonB
+  body        Json?        @db.JsonB
+  rawBody     Bytes        @db.ByteA
+  receivedAt  DateTime     @default(now()) @db.Timestamptz(6)
+  inbox       WebhookInbox @relation(fields: [inboxId], references: [id], onDelete: Restrict)
+
+  @@index([inboxId, receivedAt(sort: Desc)])
+  @@index([receivedAt(sort: Desc)])
+}

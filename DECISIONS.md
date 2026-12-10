@@ -27,6 +27,13 @@ Build a webhook inspection, debugging, and replay platform.
 - The API redacts common credential headers before storing captured request headers.
 - The store is cleared whenever the backend process restarts; it does not claim durable persistence.
 
+## Database Foundation
+- Webhook inboxes and events are modeled as a one-to-many PostgreSQL relationship using Prisma ORM 7.
+- Event headers and parsed JSON bodies use JSONB; raw request bytes are stored separately for future signature validation and faithful replay.
+- SHA-256 inbox token hashes are unique; raw endpoint tokens must not be stored or returned with events. Captured paths should redact the receiving token.
+- Event deletion is restricted when an inbox is deleted so event history is retained.
+- The initial schema migration is additive. The Express capture routes still use the in-memory store until the persistence integration milestone.
+
 ## MVP Scope
 1. Capture incoming webhooks.
 2. Store webhook requests.
