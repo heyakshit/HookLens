@@ -4,7 +4,7 @@
 **Last Updated:** 10 December 2026
 
 ## Current Phase
-Database foundation
+Persistent event storage — Stage 1
 
 ## Completed
 - [x] Project directory created
@@ -19,9 +19,13 @@ Database foundation
 - [x] Validate schema and generate Prisma Client
 - [x] Generate and review the initial SQL migration
 - [x] Apply the initial migration to the development Supabase database
+- [x] Add a reusable Prisma Client with the PostgreSQL adapter
+- [x] Add secure local inbox provisioning with a hashed database token
+- [x] Persist webhook captures with raw request bytes
+- [x] Verify JSON, text, empty, form, and binary captures against the development database
 
 ## Upcoming Tasks
-- [ ] Replace in-memory event storage with Prisma-backed persistence
-- [ ] Create or seed inboxes using hashed endpoint tokens
+- [ ] Integrate event list/detail routes with persisted records
+- [ ] Update the frontend to use persistent event retrieval
 - [ ] Implement webhook replay
 - [ ] Test and document the complete workflow

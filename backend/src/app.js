@@ -5,6 +5,10 @@ import webhooksRoutes from './routes/webhooks.routes.js';
 
 const app = express();
 
+app.use('/api/inboxes/:token/webhooks', express.raw({
+  type: () => true,
+  limit: '100kb',
+}));
 app.use(express.json({
   limit: '100kb',
   type: ['application/json', 'application/*+json'],

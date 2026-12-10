@@ -21,14 +21,14 @@ HookLens aims to simplify this process by providing a centralized platform to ca
 
 ## Current Functional Milestone
 
-The first webhook capture demo is implemented. Send JSON to `POST /api/inboxes/demo/webhooks` to capture an event, then browse it in the React dashboard. The current event store is in memory and is cleared when the backend restarts. The Prisma schema and initial migration are applied to the development Supabase database, but the capture API is not database-backed yet. See [docs/WEBHOOK_CAPTURE.md](./docs/WEBHOOK_CAPTURE.md) for setup and Postman instructions.
+Webhook captures are persisted to the development Supabase database using secure inbox tokens. The event list/detail endpoints still use an in-memory cache and will be connected to PostgreSQL in the next stage. See [docs/WEBHOOK_CAPTURE.md](./docs/WEBHOOK_CAPTURE.md) for setup and Postman instructions.
 
 ## Tech Stack
 
 - Frontend: React + Vite
 - Backend: Node.js + Express
 - Database: PostgreSQL
-- ORM: Prisma 7.10.1 (schema foundation; runtime persistence planned)
+- ORM: Prisma 7.10.1 with the PostgreSQL driver adapter
 - Styling: Tailwind CSS (planned)
 
 *The technology stack will be updated to reflect the actual implementation.*
@@ -48,7 +48,7 @@ HookLens/
 
 ## Project Status
 
-The database foundation is applied to the development Supabase project; webhook capture still uses the in-memory store. See [PROJECT_STATUS.md](./PROJECT_STATUS.md) for implementation progress and upcoming tasks.
+Persistent webhook capture is implemented; event list/detail retrieval is still cache-backed. See [PROJECT_STATUS.md](./PROJECT_STATUS.md) for implementation progress and upcoming tasks.
 
 ## Project Scope
 
