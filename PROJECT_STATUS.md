@@ -4,7 +4,7 @@
 **Last Updated:** 11 December 2026
 
 ## Current Phase
-Persistent event storage — Stage 2
+Milestone C — Replay database foundation (Step 3A; migration pending review)
 
 ## Completed
 - [x] Project directory created
@@ -27,7 +27,10 @@ Persistent event storage — Stage 2
 - [x] Preserve newest-first ordering, response shapes, redacted headers, and omission of raw request bytes
 - [x] Remove the temporary in-memory event cache
 - [x] Verify persistent retrieval with existing development database events
+- [x] Define ReplayAttempt status and persistence fields with an additive migration
+- [x] Validate the replay schema and generate Prisma Client
 
 ## Upcoming Tasks
-- [ ] Implement webhook replay
+- [ ] Review and apply the replay-attempt migration to the development database
+- [ ] Implement synchronous webhook replay and record outcomes
 - [ ] Test and document the complete replay workflow

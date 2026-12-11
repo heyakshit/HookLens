@@ -12,6 +12,14 @@ datasource db {
   provider = "postgresql"
 }
 
+enum ReplayStatus {
+  IN_PROGRESS
+  SUCCEEDED
+  HTTP_ERROR
+  TRANSPORT_ERROR
+  TIMED_OUT
+}
+
 model WebhookInbox {
   id        String         @id @default(uuid()) @db.Uuid
   tokenHash String         @unique @db.Char(64)
@@ -21,17 +29,36 @@ model WebhookInbox {
 }
 
 model WebhookEvent {
-  id          String       @id @default(uuid()) @db.Uuid
-  inboxId     String       @db.Uuid
-  method      String       @db.VarChar(16)
-  path        String       @db.Text
-  contentType String?
-  headers     Json         @db.JsonB
-  body        Json?        @db.JsonB
-  rawBody     Bytes        @db.ByteA
-  receivedAt  DateTime     @default(now()) @db.Timestamptz(6)
-  inbox       WebhookInbox @relation(fields: [inboxId], references: [id], onDelete: Restrict)
+  id             String          @id @default(uuid()) @db.Uuid
+  inboxId        String          @db.Uuid
+  method         String          @db.VarChar(16)
+  path           String          @db.Text
+  contentType    String?
+  headers        Json            @db.JsonB
+  body           Json?           @db.JsonB
+  rawBody        Bytes           @db.ByteA
+  receivedAt     DateTime        @default(now()) @db.Timestamptz(6)
+  inbox          WebhookInbox    @relation(fields: [inboxId], references: [id], onDelete: Restrict)
+  replayAttempts ReplayAttempt[]
 
   @@index([inboxId, receivedAt(sort: Desc)])
   @@index([receivedAt(sort: Desc)])
+}
+
+model ReplayAttempt {
+  id                    String       @id @default(uuid()) @db.Uuid
+  eventId               String       @db.Uuid
+  // Store only a sanitized destination URL; credentials and sensitive query values are excluded.
+  destinationUrl        String       @db.Text
+  status                ReplayStatus @default(IN_PROGRESS)
+  httpStatus            Int?         @db.SmallInt
+  responseBody          String?      @db.VarChar(16384)
+  responseBodyTruncated Boolean      @default(false)
+  durationMs            Int?
+  errorCode             String?      @db.VarChar(64)
+  startedAt             DateTime     @default(now()) @db.Timestamptz(6)
+  completedAt           DateTime?    @db.Timestamptz(6)
+  event                 WebhookEvent @relation(fields: [eventId], references: [id], onDelete: Restrict)
+
+  @@index([eventId, startedAt(sort: Desc)])
 }

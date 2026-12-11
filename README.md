@@ -23,6 +23,8 @@ HookLens aims to simplify this process by providing a centralized platform to ca
 
 Webhook captures, event lists, and event details are persisted in the development Supabase PostgreSQL database. Event retrieval is newest-first and omits raw request bytes; sensitive headers are redacted. See [docs/WEBHOOK_CAPTURE.md](./docs/WEBHOOK_CAPTURE.md) for setup and Postman instructions.
 
+The replay-attempt database schema and an additive migration are prepared for review; the migration has not been applied, and replay is not implemented yet.
+
 ## Tech Stack
 
 - Frontend: React + Vite
