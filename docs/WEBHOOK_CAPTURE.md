@@ -1,6 +1,6 @@
 # First Webhook Capture Demo
 
-HookLens can receive webhook requests through a tokenized inbox and persist each capture to PostgreSQL. The dashboard currently reads the in-memory event cache; persistent event listing is a later integration step.
+HookLens can receive webhook requests through a tokenized inbox and persist each capture to PostgreSQL. The dashboard reads the same persisted records through the event list and detail APIs.
 
 ## Start the application
 
@@ -63,13 +63,15 @@ The capture route accepts empty bodies, JSON, plain text, URL-encoded forms, and
 
 ## Storage and limitations
 
-New events are persisted in PostgreSQL before the API responds. They are also mirrored into the existing backend-process cache so the current list/detail routes and frontend continue to work during the running process. That cache remains capped at 500 entries and is cleared on restart; the database records remain, but the current `GET /api/events` routes do not yet read them.
+New events are persisted in PostgreSQL before the capture API responds. `GET /api/events` reads the newest 500 events from PostgreSQL, ordered by `receivedAt` descending, and returns `{ "events": [...], "count": n }`. `GET /api/events/:id` reads an individual event by UUID and returns `{ "event": {...} }`; unknown or malformed IDs return `404`. The 500-event list limit preserves the previous dashboard behavior while avoiding an unbounded response. Because both capture and retrieval use PostgreSQL, a newly captured event appears on the next dashboard poll and remains available after a backend restart.
+
+The API serializer omits `rawBody` from both list and detail responses. Sensitive headers are redacted before storage and re-redacted on retrieval. Prisma query errors use the existing centralized Express error handler, which returns a generic `500` message to clients.
 
 ## Database foundation
 
 Prisma ORM 7.10.1 models a `WebhookInbox` with a unique SHA-256 token hash, optional name, and creation timestamp. Each `WebhookEvent` belongs to one inbox through a foreign key. Events store their method, path, content type, headers, nullable JSON body, original raw bytes, and received timestamp. Event history is protected from accidental inbox deletion with a restrictive foreign key. The raw endpoint token is saved only in the ignored local token file during development; it is never stored in the database or returned with events.
 
-The initial migration is in `backend/prisma/migrations/20261210000000_init_webhook_storage/`. It creates the inbox and event tables, the unique token-hash index, indexes for newest-first queries globally and per inbox, and the foreign-key constraint. The generated SQL was reviewed and applied to the configured development Supabase database on 10 December 2026. The current API uses Prisma for capture writes; event list/detail reads remain in-memory until the next stage.
+The initial migration is in `backend/prisma/migrations/20261210000000_init_webhook_storage/`. It creates the inbox and event tables, the unique token-hash index, indexes for newest-first queries globally and per inbox, and the foreign-key constraint. The generated SQL was reviewed and applied to the configured development Supabase database on 10 December 2026. The API uses Prisma for capture writes and event list/detail reads; Stage 2 required no schema migration.
 
 Stage 1 was verified against the development database with JSON, text, empty, URL-encoded, binary, and untyped bodies. The verification inbox and synthetic events remain in the development database; they were not deleted.
 

@@ -2,30 +2,9 @@ import { createHash } from 'node:crypto';
 import { Router } from 'express';
 import { Prisma } from '../generated/prisma/client.ts';
 import { prisma } from '../lib/prisma.js';
-import { cacheEvent } from '../stores/event.store.js';
+import { redactSensitiveHeaders } from '../lib/sensitive-headers.js';
 
 const router = Router();
-const SENSITIVE_HEADERS = new Set([
-  'authorization',
-  'proxy-authorization',
-  'cookie',
-  'set-cookie',
-  'x-api-key',
-  'api-key',
-  'x-auth-token',
-  'x-access-token',
-  'x-inbox-token',
-  'x-webhook-token',
-]);
-
-function redactSensitiveHeaders(headers) {
-  return Object.fromEntries(
-    Object.entries(headers).map(([name, value]) => [
-      name,
-      SENSITIVE_HEADERS.has(name.toLowerCase()) ? '[REDACTED]' : value,
-    ]),
-  );
-}
 
 function parseBody(rawBody, contentType) {
   if (rawBody.length === 0) {
@@ -107,7 +86,7 @@ router.post('/inboxes/:token/webhooks', async (req, res) => {
     },
   });
 
-  const event = cacheEvent(toApiEvent(savedEvent, responseBody));
+  const event = toApiEvent(savedEvent, responseBody);
 
   res.status(201).json({
     status: 'ok',

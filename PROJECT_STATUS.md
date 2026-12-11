@@ -1,10 +1,10 @@
 
 # HookLens - Project Status
 
-**Last Updated:** 10 December 2026
+**Last Updated:** 11 December 2026
 
 ## Current Phase
-Persistent event storage — Stage 1
+Persistent event storage — Stage 2
 
 ## Completed
 - [x] Project directory created
@@ -23,9 +23,11 @@ Persistent event storage — Stage 1
 - [x] Add secure local inbox provisioning with a hashed database token
 - [x] Persist webhook captures with raw request bytes
 - [x] Verify JSON, text, empty, form, and binary captures against the development database
+- [x] Read event lists and individual event details from PostgreSQL
+- [x] Preserve newest-first ordering, response shapes, redacted headers, and omission of raw request bytes
+- [x] Remove the temporary in-memory event cache
+- [x] Verify persistent retrieval with existing development database events
 
 ## Upcoming Tasks
-- [ ] Integrate event list/detail routes with persisted records
-- [ ] Update the frontend to use persistent event retrieval
 - [ ] Implement webhook replay
-- [ ] Test and document the complete workflow
+- [ ] Test and document the complete replay workflow

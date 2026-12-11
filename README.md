@@ -21,7 +21,7 @@ HookLens aims to simplify this process by providing a centralized platform to ca
 
 ## Current Functional Milestone
 
-Webhook captures are persisted to the development Supabase database using secure inbox tokens. The event list/detail endpoints still use an in-memory cache and will be connected to PostgreSQL in the next stage. See [docs/WEBHOOK_CAPTURE.md](./docs/WEBHOOK_CAPTURE.md) for setup and Postman instructions.
+Webhook captures, event lists, and event details are persisted in the development Supabase PostgreSQL database. Event retrieval is newest-first and omits raw request bytes; sensitive headers are redacted. See [docs/WEBHOOK_CAPTURE.md](./docs/WEBHOOK_CAPTURE.md) for setup and Postman instructions.
 
 ## Tech Stack
 
@@ -48,7 +48,7 @@ HookLens/
 
 ## Project Status
 
-Persistent webhook capture is implemented; event list/detail retrieval is still cache-backed. See [PROJECT_STATUS.md](./PROJECT_STATUS.md) for implementation progress and upcoming tasks.
+Persistent webhook capture and event list/detail retrieval are implemented. See [PROJECT_STATUS.md](./PROJECT_STATUS.md) for implementation progress and upcoming tasks.
 
 ## Project Scope
 
