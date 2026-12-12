@@ -1,10 +1,10 @@
 
 # HookLens - Project Status
 
-**Last Updated:** 11 December 2026
+**Last Updated:** 12 December 2026
 
 ## Current Phase
-Milestone C — Destination security foundation (Step 3B.1)
+Milestone C — Pinned outbound HTTP transport foundation (Step 3B.2)
 
 ## Completed
 - [x] Project directory created
@@ -31,9 +31,15 @@ Milestone C — Destination security foundation (Step 3B.1)
 - [x] Validate the replay schema and generate Prisma Client
 - [x] Add destination URL validation and injected DNS/IP classification tests
 - [x] Document the development-only loopback exception and remaining DNS pinning work
+- [x] Add native HTTP/HTTPS transport pinned to validated destination addresses
+- [x] Verify the connected socket peer before sending the request body
+- [x] Preserve HTTP Host and TLS identity checks, disable redirects and connection reuse
+- [x] Bound response body bytes and enforce an overall request timeout
+- [x] Test HTTP, TLS, timeout, connection failure, redirects, peer validation, and body limits
+- [x] Exercise the transport against the local webhook receiver
 
 ## Upcoming Tasks
 - [ ] Review and apply the replay-attempt migration to the development database
-- [ ] Pin outbound connections to the validated resolved addresses
 - [ ] Implement synchronous webhook replay and record outcomes
+- [ ] Add replay API integration that uses the pinned transport and safe header selection
 - [ ] Test and document the complete replay workflow

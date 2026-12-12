@@ -5,6 +5,11 @@ import ipaddr from 'ipaddr.js';
 
 const LOCAL_HOSTNAMES = new Set(['localhost']);
 const DNS_LABEL_PATTERN = /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/;
+const validatedDestinationResults = new WeakSet();
+
+export function isValidatedDestination(value) {
+  return validatedDestinationResults.has(value);
+}
 
 export class DestinationValidationError extends Error {
   constructor(code, message) {
@@ -176,9 +181,9 @@ function validateResolvedAddresses(addresses, { hostname, isIpLiteral, env }) {
 }
 
 /**
- * Validates and resolves an HTTP(S) destination without making an HTTP request.
- * The returned addresses are validated candidates for a future pinned transport;
- * this function alone does not prevent DNS rebinding.
+ * Validates and resolves an HTTP(S) destination without making a request.
+ * The frozen result is branded for the pinned transport, which connects only
+ * to these validated candidates. This function alone does not prevent rebinding.
  */
 export async function validateDestinationUrl(input, {
   env = process.env,
@@ -241,11 +246,13 @@ export async function validateDestinationUrl(input, {
     env,
   });
 
-  return {
+  const result = Object.freeze({
     url: url.toString(),
     protocol: url.protocol,
     hostname,
     port,
-    addresses,
-  };
+    addresses: Object.freeze(addresses.map((address) => Object.freeze(address))),
+  });
+  validatedDestinationResults.add(result);
+  return result;
 }

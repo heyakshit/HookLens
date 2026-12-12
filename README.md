@@ -25,7 +25,7 @@ Webhook captures, event lists, and event details are persisted in the developmen
 
 The replay-attempt database schema and an additive migration are prepared for review; the migration has not been applied, and replay is not implemented yet.
 
-A reusable destination URL/DNS/IP validator is now in place for replay preparation. Outbound connection pinning is not implemented, so it does not yet make replay requests safe to send. See [docs/REPLAY_SECURITY.md](./docs/REPLAY_SECURITY.md).
+A reusable destination URL/DNS/IP validator and pinned native HTTP/HTTPS transport foundation are in place. The transport uses validated addresses, verifies the connected peer and TLS identity, does not follow redirects, and bounds request duration and response bytes. No replay service or API invokes it yet; replay is not available. See [docs/REPLAY_SECURITY.md](./docs/REPLAY_SECURITY.md).
 
 ## Tech Stack
 

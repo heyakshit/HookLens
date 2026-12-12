@@ -59,8 +59,16 @@ Build a webhook inspection, debugging, and replay platform.
 - Replay destination validation lives in the reusable backend library `src/lib/destination-url.js`; no route or outbound transport consumes it yet.
 - Use Node DNS lookup with all A/AAAA results and `ipaddr.js` range classification. Reject the destination if any result is not public unicast, except that a localhost name or loopback literal may resolve only to loopback when `NODE_ENV=development` and `ALLOW_LOCAL_REPLAY=true`.
 - The local setting defaults to false in `.env.example`; production never permits the exception. Private, link-local, reserved, multicast, and mixed loopback/non-loopback answers remain denied.
-- Validation returns the normalized destination and validated address candidates, including normalized connect address/family for mapped IPv6. The future transport must use those exact addresses; DNS rebinding protection is incomplete until it pins the connection and validates redirects.
+- Validation returns the normalized destination and validated address candidates, including normalized connect address/family for mapped IPv6. Step 3B.2 added a transport that pins requests to these addresses. Redirects are not followed, so no redirect target is contacted.
 - `ipaddr.js` is the only new runtime dependency because the validator needs maintained IPv4/IPv6 special-range and mapped-address classification. Tests use Node's built-in `node:test` and injected DNS responses, so they do not make network lookups.
+
+## Pinned Outbound Transport Foundation (Milestone C, Step 3B.2)
+- Outbound HTTP(S) requests use Node's native `http` and `https` modules. The transport accepts only the exact opaque result returned by `validateDestinationUrl()`, preventing callers from substituting an unchecked address list.
+- DNS hostname connections use a custom lookup callback over the validated candidates only. The transport sends no request body until the connected socket's peer address matches a validated candidate; IPv4-mapped addresses are compared in their normalized connect form. IP literals connect directly to their validated connect address.
+- HTTP `Host` retains the validated destination hostname and port. HTTPS keeps certificate validation enabled, checks the certificate against the original hostname/IP, sends SNI for DNS names, and omits SNI for IP literals.
+- Use one request with no automatic redirects, proxy configuration, retries, or pooled sockets. Redirect responses are returned as HTTP responses without contacting their `Location`. Hop-by-hop, connection-nominated, host, transfer-encoding, and content-length input headers are removed or reconstructed. Response compression is requested as identity and not decompressed.
+- The transport has a 10-second overall timeout and retains at most 16,384 response bytes, matching the replay response field's database limit. It counts received bytes independently of declared `Content-Length`; partial response details are returned with timeout/transport outcomes when available.
+- The transport is tested as an isolated library and against the local receiver, but no replay service/API calls it yet. Replay integration must still select safe original headers, record attempts, and expose sanitized results. No claim is made that the full replay workflow is available.
 
 ## MVP Scope
 1. Capture incoming webhooks.
