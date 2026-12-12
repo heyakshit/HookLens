@@ -6,13 +6,15 @@
   "scripts": {
     "dev": "nodemon src/server.js",
     "start": "node src/server.js",
-    "inbox:create": "node scripts/create-inbox.js"
+    "inbox:create": "node scripts/create-inbox.js",
+    "test": "node --test"
   },
   "dependencies": {
     "@prisma/adapter-pg": "^7.10.1",
     "@prisma/client": "^7.10.1",
     "dotenv": "^18.0.10",
     "express": "^5.3.0",
+    "ipaddr.js": "^2.5.0",
     "pg": "^8.23.1"
   },
   "devDependencies": {

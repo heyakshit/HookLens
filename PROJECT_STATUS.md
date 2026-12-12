@@ -4,7 +4,7 @@
 **Last Updated:** 11 December 2026
 
 ## Current Phase
-Milestone C — Replay database foundation (Step 3A; migration pending review)
+Milestone C — Destination security foundation (Step 3B.1)
 
 ## Completed
 - [x] Project directory created
@@ -29,8 +29,11 @@ Milestone C — Replay database foundation (Step 3A; migration pending review)
 - [x] Verify persistent retrieval with existing development database events
 - [x] Define ReplayAttempt status and persistence fields with an additive migration
 - [x] Validate the replay schema and generate Prisma Client
+- [x] Add destination URL validation and injected DNS/IP classification tests
+- [x] Document the development-only loopback exception and remaining DNS pinning work
 
 ## Upcoming Tasks
 - [ ] Review and apply the replay-attempt migration to the development database
+- [ ] Pin outbound connections to the validated resolved addresses
 - [ ] Implement synchronous webhook replay and record outcomes
 - [ ] Test and document the complete replay workflow

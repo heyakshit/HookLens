@@ -25,6 +25,8 @@ Webhook captures, event lists, and event details are persisted in the developmen
 
 The replay-attempt database schema and an additive migration are prepared for review; the migration has not been applied, and replay is not implemented yet.
 
+A reusable destination URL/DNS/IP validator is now in place for replay preparation. Outbound connection pinning is not implemented, so it does not yet make replay requests safe to send. See [docs/REPLAY_SECURITY.md](./docs/REPLAY_SECURITY.md).
+
 ## Tech Stack
 
 - Frontend: React + Vite
