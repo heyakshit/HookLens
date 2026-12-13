@@ -96,6 +96,7 @@ Build a webhook inspection, debugging, and replay platform.
 - Successful login issues an opaque, HMAC-signed session cookie marked HttpOnly and SameSite=Strict. Production cookies are Secure. Sessions are stored in process memory, expire, and are invalidated by logout; restarting the backend invalidates all sessions.
 - Login, logout, and browser replay require an exact configured `DASHBOARD_ORIGIN` match. The browser replay route validates the session and then reuses the existing replay-token middleware and replay router; the direct bearer-token replay endpoint is unchanged.
 - This is one shared dashboard credential, not user management. Session state is process-local and no login rate limiter is included in this MVP. Existing event list/detail endpoints remain unauthenticated.
+- The React client uses one same-origin API helper with `credentials: 'include'` for session, login, logout, and event requests. It never stores the password or session cookie in Web Storage and never sends `REPLAY_API_TOKEN`. The dashboard mounts only after session verification succeeds; logout or expiry unmounts it and stops its event polling.
 
 ## MVP Scope
 1. Capture incoming webhooks.

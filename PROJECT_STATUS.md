@@ -65,8 +65,10 @@ Milestone D — Frontend replay integration (backend browser-auth foundation com
 - [x] Add browser-session replay route while retaining backend-only replay-token authentication
 - [x] Verify password checking, session cookies, Origin checks, expiration, tampering, logout, and direct replay authentication
 - [x] Run the complete backend test suite: 89 tests passed
+- [x] Add frontend login, startup session verification, and logout using the browser-safe API
+- [x] Keep event fetching and polling gated behind authenticated session state
+- [x] Run frontend lint and production build
 
 ## Upcoming Tasks
-- [ ] Implement frontend dashboard login and session handling
 - [ ] Add destination and optional replacement-header inputs to the selected event detail view
 - [ ] Display replay delivery results and errors
