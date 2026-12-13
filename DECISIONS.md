@@ -91,6 +91,12 @@ Build a webhook inspection, debugging, and replay platform.
 - The initial Step 3E read-only check on 13 December 2026 found the migration pending and both `public."ReplayAttempt"` and `public."ReplayStatus"` absent; no write was performed during that check. After explicit project-owner approval, `prisma migrate deploy` applied the migration. `prisma migrate status` then reported the schema up to date, and catalog checks confirmed the enum labels, all 11 expected table columns, the event/start-time index, and the foreign key's `ON DELETE RESTRICT` action. End-to-end replay persistence and backend-restart verification remain pending.
 - Step 3E end-to-end verification completed on 13 December 2026 using a synthetic captured POST and the local `/inspect` receiver. The authenticated replay API returned HTTP 201 with `SUCCEEDED` and receiver HTTP 200; the receiver confirmed the original method, payload, and safe test header, with authorization/cookie headers absent. A read-only Supabase query matched the response and showed the completed attempt fields. After a graceful backend restart, the same attempt ID and event were still present with the same status and timestamps. Replay history remains database-only because no history GET endpoint exists.
 
+## Browser Dashboard Authentication (Frontend Replay Prerequisite)
+- The browser never receives `REPLAY_API_TOKEN`. A separate backend-configured `DASHBOARD_PASSWORD` is checked with scrypt and a timing-safe digest comparison.
+- Successful login issues an opaque, HMAC-signed session cookie marked HttpOnly and SameSite=Strict. Production cookies are Secure. Sessions are stored in process memory, expire, and are invalidated by logout; restarting the backend invalidates all sessions.
+- Login, logout, and browser replay require an exact configured `DASHBOARD_ORIGIN` match. The browser replay route validates the session and then reuses the existing replay-token middleware and replay router; the direct bearer-token replay endpoint is unchanged.
+- This is one shared dashboard credential, not user management. Session state is process-local and no login rate limiter is included in this MVP. Existing event list/detail endpoints remain unauthenticated.
+
 ## MVP Scope
 1. Capture incoming webhooks.
 2. Store webhook requests.

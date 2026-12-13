@@ -4,7 +4,7 @@
 **Last Updated:** 13 December 2026
 
 ## Current Phase
-Milestone C — Backend replay verification complete (Step 3E)
+Milestone D — Frontend replay integration (backend browser-auth foundation complete)
 
 ## Completed
 - [x] Project directory created
@@ -61,6 +61,12 @@ Milestone C — Backend replay verification complete (Step 3E)
 - [x] Verify Prisma migration status and the ReplayStatus enum, ReplayAttempt columns, index, and restrictive foreign key
 - [x] Capture a synthetic webhook, replay it to the local receiver, and verify the persisted attempt in Supabase
 - [x] Restart the backend and verify the same ReplayAttempt and original event remain available
+- [x] Add backend dashboard login, session check, and logout endpoints
+- [x] Add browser-session replay route while retaining backend-only replay-token authentication
+- [x] Verify password checking, session cookies, Origin checks, expiration, tampering, logout, and direct replay authentication
+- [x] Run the complete backend test suite: 89 tests passed
 
 ## Upcoming Tasks
-- [ ] Begin frontend replay integration after backend verification is complete
+- [ ] Implement frontend dashboard login and session handling
+- [ ] Add destination and optional replacement-header inputs to the selected event detail view
+- [ ] Display replay delivery results and errors

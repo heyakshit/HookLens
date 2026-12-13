@@ -62,6 +62,28 @@ Missing or invalid credentials return 401. Replay authentication that is not con
 
 Set `REPLAY_API_TOKEN` in ignored `backend/.env` (loaded by the existing `dotenv/config` setup), using at least 32 random bytes. Generate a local value with Node's `crypto.randomBytes(32).toString('base64url')`, then keep it only in the backend environment. Do not use a `VITE_*` variable or expose the token to React. The checked-in `.env.example` contains only a blank placeholder. For local development, the server binds to `127.0.0.1`. Binding elsewhere requires explicit `API_LOCAL_ONLY=false` and `API_HOST` configuration. Vite's `/api` proxy targets `http://127.0.0.1:5000`.
 
+### Browser dashboard authentication
+
+The direct `POST /api/events/:id/replays` endpoint remains protected by `Authorization: Bearer <REPLAY_API_TOKEN>`. React must never call it with that token. The browser uses these same-origin endpoints instead:
+
+| Endpoint | Contract |
+| --- | --- |
+| `POST /api/dashboard/login` | Requires the configured `Origin` and JSON `{ "password": "..." }`. Returns `{ "authenticated": true, "expiresAt": "..." }` and sets the session cookie. Invalid credentials return 401; missing configuration returns 503. |
+| `GET /api/dashboard/session` | Returns the authenticated state and expiry, or 401 if the session is missing/invalid/expired. |
+| `POST /api/dashboard/logout` | Requires the configured `Origin`, invalidates the server-side session, clears the cookie, and returns 204. |
+| `POST /api/dashboard/events/:id/replays` | Requires a valid session and configured `Origin`; accepts the same JSON body and returns the same `{ attempt }` response as the direct replay route. |
+
+Configure these values in ignored `backend/.env`:
+
+- `DASHBOARD_PASSWORD`: a strong dashboard password of at least 16 UTF-8 bytes. The backend derives a salted scrypt verifier in memory at startup and uses a timing-safe comparison at login. It is never returned or logged.
+- `DASHBOARD_SESSION_SECRET`: at least 32 random bytes, encoded as base64url. Generate a value locally with `node -e "process.stdout.write(require('node:crypto').randomBytes(32).toString('base64url'))"`. This key signs session cookies and is never sent to the browser.
+- `DASHBOARD_ORIGIN`: the exact frontend origin, without a path (for example `http://localhost:5173` in local Vite development). Login, logout, and replay reject missing or different origins. Production requires an HTTPS origin.
+- `DASHBOARD_SESSION_TTL_SECONDS`: optional, defaults to 28,800 seconds (8 hours), and is limited to 60–86,400 seconds.
+
+The session cookie is HttpOnly, SameSite=Strict, scoped to `/api/dashboard`, and Secure in production. It contains a random session ID, expiry, and HMAC signature; session IDs are also kept in a bounded in-memory store so logout invalidates them immediately. Sessions do not survive a backend restart. No CORS configuration or Vite secret is used. Keep the frontend and API same-origin so the browser sends the cookie automatically.
+
+The browser replay middleware validates the cookie and Origin, then invokes the existing replay-token authentication middleware using the server-side `REPLAY_API_TOKEN`. The token is not copied into the request from the browser, returned by any endpoint, or added to the Vite bundle. The existing direct bearer endpoint and replay service remain unchanged. Existing event list/detail endpoints are still unauthenticated. This MVP uses one shared dashboard password, process-local sessions, and no login rate limiter; multi-user authorization and shared session storage are future work.
+
 ### Step 3E migration and manual verification
 
 The replay migration is `backend/prisma/migrations/20261211000000_add_replay_attempts/migration.sql`. The initial read-only check found it pending and both database objects absent. After explicit project-owner approval, `npm exec prisma -- migrate deploy` was run from `backend/`; Prisma 7 used `DIRECT_URL`. Deployment succeeded. A subsequent `npm exec prisma -- migrate status` reported that the schema was up to date.
@@ -106,4 +128,4 @@ The validator, transport, and replay service tests use injected DNS/results and 
 npm test
 ```
 
-The backend automated suite previously completed with 80 passing tests covering replay preparation and delivery, authentication, injected persistence outcomes, destination/IP validation, pinned transport, webhook capture redaction, and event list/detail redaction. Those tests use injected database clients. The separate live Supabase check recorded above verified one successful `/inspect` replay and persistence of that same attempt across a backend restart; it did not exercise every HTTP error, timeout, or connection-failure outcome against Supabase.
+The backend automated suite now completes with 89 passing tests, including dashboard login/session/logout, invalid and expired sessions, cookie tampering, Origin enforcement, browser-authenticated replay, and the unchanged direct bearer route. Replay, destination/IP, transport, capture, and event retrieval coverage remains included. These tests use injected database clients where applicable. The separate live Supabase check recorded above verified one successful `/inspect` replay and persistence of that same attempt across a backend restart; it did not exercise every HTTP error, timeout, or connection-failure outcome against Supabase.
