@@ -29,61 +29,6 @@ function getPayloadPreview(body) {
   return preview.length > 120 ? `${preview.slice(0, 120)}…` : preview
 }
 
-async function copyJsonToClipboard(json) {
-  try {
-    await navigator.clipboard.writeText(json)
-  } catch (error) {
-    console.error('Could not copy JSON to the clipboard.', error)
-    window.alert('Clipboard access is unavailable. Select and copy the JSON manually.')
-  }
-}
-
-function JsonCodeBlock({ value }) {
-  const tokenPattern = /"(?:\\.|[^"\\])*"|-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?|\b(?:true|false|null)\b/g
-  const parts = []
-  let offset = 0
-  let tokenIndex = 0
-
-  for (const match of value.matchAll(tokenPattern)) {
-    const token = match[0]
-    if (match.index > offset) {
-      parts.push(value.slice(offset, match.index))
-    }
-
-    const isKey = token.startsWith('"') && /^\s*:/.test(value.slice(match.index + token.length))
-    let className = 'json-literal'
-    if (isKey) {
-      className = 'json-key'
-    } else if (token.startsWith('"')) {
-      className = JSON.parse(token) === '[REDACTED]' ? 'json-redacted' : 'json-string'
-    }
-
-    parts.push(<span className={className} key={tokenIndex}>{token}</span>)
-    tokenIndex += 1
-    offset = match.index + token.length
-  }
-
-  if (offset < value.length) {
-    parts.push(value.slice(offset))
-  }
-
-  return (
-    <div className="json-code-well">
-      <div className="json-code-toolbar">
-        <button
-          className="json-copy-button"
-          type="button"
-          aria-label="Copy JSON"
-          onClick={() => copyJsonToClipboard(value)}
-        >
-          Copy
-        </button>
-      </div>
-      <pre className="json-block">{parts}</pre>
-    </div>
-  )
-}
-
 function validateDestinationUrl(value) {
   if (!value.trim()) return 'Enter a destination URL.'
 
@@ -445,15 +390,17 @@ function EventDashboard({
   return (
     <div className="app-shell">
       <header className="topbar">
-        <a className="brand" href="/" aria-label="HookLens home">
-          <span className="brand-mark" aria-hidden="true">H</span>
-          <span>HookLens</span>
-        </a>
-        <div className={`connection ${isConnected === false ? 'connection-offline' : ''}`} role="status">
-          <span className="connection-dot" />
-          {isConnected === null ? 'Connecting' : isConnected ? 'API connected' : 'API unavailable'}
+        <div className="topbar-inner">
+          <a className="brand" href="/" aria-label="HookLens home">
+            <span className="brand-mark" aria-hidden="true">H</span>
+            <span>HookLens</span>
+          </a>
+          <div className={`connection ${isConnected === false ? 'connection-offline' : ''}`} role="status">
+            <span className="connection-dot" />
+            {isConnected === null ? 'Connecting' : isConnected ? 'API connected' : 'API unavailable'}
+          </div>
+          <button className="logout-button" type="button" onClick={onLogout}>Sign out</button>
         </div>
-        <button className="logout-button" type="button" onClick={onLogout}>Sign out</button>
       </header>
 
       <main className="dashboard">
@@ -546,11 +493,6 @@ function EventDashboard({
           </div>
         )}
 
-        <div className="event-count-row">
-          <h2>Recent requests</h2>
-          <span>{events.length} {events.length === 1 ? 'event' : 'events'}</span>
-        </div>
-
         {isLoading && !apiError ? (
           <div className="state-card" role="status">Loading webhook events…</div>
         ) : events.length === 0 && !apiError ? (
@@ -567,6 +509,10 @@ function EventDashboard({
         ) : events.length > 0 ? (
           <div className="events-layout">
             <section className="event-list" aria-label="Captured webhook events">
+              <div className="event-list-header">
+                <h2>Recent requests</h2>
+                <span>{events.length} {events.length === 1 ? 'event' : 'events'}</span>
+              </div>
               {events.map((event) => (
                 <button
                   className={`event-row ${selectedId === event.id ? 'event-row-selected' : ''}`}
@@ -598,14 +544,12 @@ function EventDashboard({
               ) : selectedEvent ? (
                 <>
                   <div className="detail-heading">
-                    <div>
-                      <p className="eyebrow">REQUEST DETAILS</p>
-                      <h2>Captured event</h2>
-                    </div>
+                    <p className="eyebrow">REQUEST DETAILS</p>
                     <span className={`method-badge method-${selectedEvent.method.toLowerCase()}`}>
                       {selectedEvent.method}
                     </span>
                   </div>
+                  <h2 className="detail-title">Captured event</h2>
                   <dl className="metadata-grid">
                     <div>
                       <dt>Event ID</dt>
@@ -630,18 +574,18 @@ function EventDashboard({
                   </dl>
                   <div className="detail-section">
                     <h3>Headers</h3>
-                    <JsonCodeBlock value={JSON.stringify(
+                    <pre className="json-block">{JSON.stringify(
                       Object.fromEntries(Object.entries(selectedEvent.headers || {}).map(([name, value]) => [
                         name,
                         SENSITIVE_HEADERS.has(name.toLowerCase()) ? '[REDACTED]' : value,
                       ])),
                       null,
                       2,
-                    )} />
+                    )}</pre>
                   </div>
                   <div className="detail-section">
                     <h3>Request body</h3>
-                    <JsonCodeBlock value={JSON.stringify(selectedEvent.body, null, 2) ?? ''} />
+                    <pre className="json-block">{JSON.stringify(selectedEvent.body, null, 2)}</pre>
                   </div>
                   <div className="detail-section replay-section">
                     <h3>Replay this event</h3>
@@ -780,10 +724,12 @@ function AuthFrame({ children }) {
   return (
     <div className="app-shell">
       <header className="topbar">
-        <a className="brand" href="/" aria-label="HookLens home">
-          <span className="brand-mark" aria-hidden="true">H</span>
-          <span>HookLens</span>
-        </a>
+        <div className="topbar-inner">
+          <a className="brand" href="/" aria-label="HookLens home">
+            <span className="brand-mark" aria-hidden="true">H</span>
+            <span>HookLens</span>
+          </a>
+        </div>
       </header>
       <main className="auth-page">{children}</main>
     </div>

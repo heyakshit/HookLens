@@ -1,12 +1,11 @@
 :root {
-  font-family: 'DM Sans', Inter, system-ui, sans-serif;
-  color: var(--ds-text);
-  background: var(--ds-bg);
+  font-family: var(--font-sans);
+  color: var(--text-primary);
+  background: var(--bg-canvas);
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  font-optical-sizing: auto;
   font-weight: 400;
 }
 
@@ -34,16 +33,16 @@ input:focus-visible,
 textarea:focus-visible,
 select:focus-visible,
 a:focus-visible {
-  outline: 2px solid var(--ds-focus);
+  outline: 2px solid var(--border-active);
   outline-offset: 2px;
 }
 
 code,
 pre {
-  font-family: 'DM Mono', 'SFMono-Regular', Consolas, monospace;
+  font-family: var(--font-mono);
 }
 
 ::selection {
-  color: var(--ds-bg);
-  background: var(--ds-accent);
+  color: var(--cta-primary-text);
+  background: var(--cta-primary-bg);
 }
