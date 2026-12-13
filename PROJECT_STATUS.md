@@ -1,10 +1,10 @@
 
 # HookLens - Project Status
 
-**Last Updated:** 12 December 2026
+**Last Updated:** 13 December 2026
 
 ## Current Phase
-Milestone C — Pinned outbound HTTP transport foundation (Step 3B.2)
+Milestone C — Replay orchestration service (Step 3C)
 
 ## Completed
 - [x] Project directory created
@@ -37,9 +37,17 @@ Milestone C — Pinned outbound HTTP transport foundation (Step 3B.2)
 - [x] Bound response body bytes and enforce an overall request timeout
 - [x] Test HTTP, TLS, timeout, connection failure, redirects, peer validation, and body limits
 - [x] Exercise the transport against the local webhook receiver
+- [x] Add a replay service that loads the original event and raw bytes from PostgreSQL
+- [x] Preserve the stored method and raw request bytes without accepting caller-supplied payloads
+- [x] Filter sensitive, proxy, hop-by-hop, transport-controlled, and receiving-token headers
+- [x] Allow only validated Authorization and X-API-Key replacement headers
+- [x] Execute deliveries only through the destination validator and pinned transport
+- [x] Classify HTTP responses, transport errors, and timeouts without persisting attempts
+- [x] Test replay orchestration with injected dependencies and a local HTTP server
 
 ## Upcoming Tasks
 - [ ] Review and apply the replay-attempt migration to the development database
-- [ ] Implement synchronous webhook replay and record outcomes
-- [ ] Add replay API integration that uses the pinned transport and safe header selection
+- [ ] Persist replay attempts using the existing ReplayAttempt schema (Step 3D)
+- [ ] Add a replay API route and authentication for the local MVP
+- [ ] Integrate the replay service with the frontend and test the complete workflow
 - [ ] Test and document the complete replay workflow

@@ -11,11 +11,15 @@ const SENSITIVE_HEADERS = new Set([
   'x-webhook-token',
 ]);
 
+export function isSensitiveHeader(name) {
+  return typeof name === 'string' && SENSITIVE_HEADERS.has(name.toLowerCase());
+}
+
 export function redactSensitiveHeaders(headers) {
   return Object.fromEntries(
     Object.entries(headers ?? {}).map(([name, value]) => [
       name,
-      SENSITIVE_HEADERS.has(name.toLowerCase()) ? '[REDACTED]' : value,
+      isSensitiveHeader(name) ? '[REDACTED]' : value,
     ]),
   );
 }

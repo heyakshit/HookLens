@@ -17,7 +17,7 @@ Loopback targets, including the local receiver at `http://127.0.0.1:6000`, are r
 
 The exception applies only to `localhost` names or loopback IP literals, and every DNS answer must be loopback. A mixed loopback/public answer is rejected. Private, link-local, reserved, multicast, and other non-public addresses remain rejected even when the exception is enabled. Production never enables the exception, even if `ALLOW_LOCAL_REPLAY=true` is set.
 
-The safe example setting in `backend/.env.example` is `ALLOW_LOCAL_REPLAY=false`. The transport only uses the exception when its caller validates the destination under these explicit environment settings; no replay route or service is wired yet.
+The safe example setting in `backend/.env.example` is `ALLOW_LOCAL_REPLAY=false`. The replay service invokes the validator using the backend's environment; localhost is available only when both development conditions are met. No replay API route is wired yet.
 
 ## Pinned transport foundation
 
@@ -25,13 +25,23 @@ The safe example setting in `backend/.env.example` is `ALLOW_LOCAL_REPLAY=false`
 
 The transport preserves the original hostname and port in the HTTP `Host` header. HTTPS enables normal certificate validation, checks the certificate against the original hostname or IP literal, sends SNI for DNS hostnames, and omits SNI for IP literals. Native `http`/`https` does not follow redirects, and each request uses a one-off connection. It does not configure proxies or retry another unvalidated address.
 
-The default overall request timeout is 10 seconds. Response bodies are streamed, with at most 16,384 bytes retained to match the `ReplayAttempt.responseBody` database limit. The transport counts bytes actually received rather than trusting `Content-Length`, indicates truncation, and keeps partial response details when a timeout or interrupted response occurs after headers arrive. It requests `Accept-Encoding: identity`; compressed responses are not decompressed. HTTP error statuses are returned as HTTP responses so a future replay service can classify them as unsuccessful deliveries instead of transport failures.
+The default overall request timeout is 10 seconds. Response bodies are streamed, with at most 16,384 bytes retained to match the `ReplayAttempt.responseBody` database limit. The transport counts bytes actually received rather than trusting `Content-Length`, indicates truncation, and keeps partial response details when a timeout or interrupted response occurs after headers arrive. It requests `Accept-Encoding: identity`; compressed responses are not decompressed. HTTP error statuses are returned as HTTP responses and classified by the replay service as unsuccessful deliveries, not transport failures.
 
-This is a tested transport foundation, not a complete replay workflow. No replay service or route invokes it yet, and callers must still select appropriate headers, redact sensitive values from persistence and API responses, and save the corresponding `ReplayAttempt`. Redirects are intentionally not followed, so there is no redirect destination validation path. Do not make outbound requests using the validator result directly; route requests through this transport.
+## Replay service (Step 3C)
+
+`backend/src/services/replay.service.js` exports `executeReplay({ eventId, destinationUrl, replacementHeaders })`. It is independent of Express. The service loads the event from PostgreSQL by ID, selecting its method, original headers, and `rawBody` bytes. The stored bytes are the only replay payload source; caller-supplied `body` and `rawBody` fields are rejected. The parsed JSON `body` is not used, and the source event is not changed.
+
+`backend/src/lib/replay-headers.js` preserves safe application headers such as `Content-Type`, `Accept`, and `User-Agent`. It filters credential and receiving-token headers, redacted values, proxy headers, hop-by-hop headers, `Connection`-nominated headers, and transport-controlled headers. The pinned transport reconstructs `Host`, `Content-Length`, `Connection`, and `Accept-Encoding`.
+
+Replacement credentials are limited to `Authorization` and `X-API-Key`, with case-insensitive names. Other names, duplicate spellings, non-string values, and invalid HTTP header values are rejected. Replacement values are not logged or persisted. Response text and error codes redact literal values plus common JSON, URL, Base64, and Basic-auth component representations. Arbitrary transformations by a remote destination cannot be reliably recognized.
+
+The service passes the validator's result directly to the pinned transport. HTTP 2xx responses are `SUCCEEDED`; other completed HTTP responses, including 3xx, 4xx, and 5xx, are `HTTP_ERROR`. Transport failures are `TRANSPORT_ERROR`, and timeouts are `TIMED_OUT`. Its result includes status, HTTP status, bounded response text, truncation, duration, safe error code, and timestamps. It does not expose request headers, raw request bytes, DNS candidates, destination URL, or stack traces.
+
+This step does not persist `ReplayAttempt` records and adds no API route, authentication, or frontend integration. Step 3D must add persistence and route integration. The route must authenticate callers, keep replacement credentials out of logs and persistence, sanitize the destination before saving it, and return only safe service results. Redirects remain disabled.
 
 ## Tests
 
-The validator and transport tests use injected DNS results and local HTTP/TLS servers, so they do not rely on external DNS or internet destinations. Run them from `backend/`:
+The validator, transport, and replay service tests use injected DNS/results and local HTTP/TLS servers, so they do not rely on external DNS or internet destinations. Run them from `backend/`:
 
 ```sh
 npm test

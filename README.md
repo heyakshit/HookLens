@@ -23,9 +23,7 @@ HookLens aims to simplify this process by providing a centralized platform to ca
 
 Webhook captures, event lists, and event details are persisted in the development Supabase PostgreSQL database. Event retrieval is newest-first and omits raw request bytes; sensitive headers are redacted. See [docs/WEBHOOK_CAPTURE.md](./docs/WEBHOOK_CAPTURE.md) for setup and Postman instructions.
 
-The replay-attempt database schema and an additive migration are prepared for review; the migration has not been applied, and replay is not implemented yet.
-
-A reusable destination URL/DNS/IP validator and pinned native HTTP/HTTPS transport foundation are in place. The transport uses validated addresses, verifies the connected peer and TLS identity, does not follow redirects, and bounds request duration and response bytes. No replay service or API invokes it yet; replay is not available. See [docs/REPLAY_SECURITY.md](./docs/REPLAY_SECURITY.md).
+The replay-attempt database schema and additive migration are prepared for review; the migration has not been applied. Replay orchestration exists as a backend service, but no API route exposes it and replay attempts are not persisted yet.
 
 ## Tech Stack
 
