@@ -354,12 +354,14 @@
 }
 
 .event-count-row {
-  width: max(340px, 38%);
+  width: 100%;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 0 0 13px;
+  margin-bottom: 1rem;
+  padding: 0 0 0.75rem;
+  border-bottom: 1px solid var(--ds-border);
 }
 
 .event-count-row h2 {
@@ -657,21 +659,77 @@
   max-height: 260px;
   overflow: auto;
   margin: 0;
-  padding: 13px 14px;
+  padding: 1rem 1.25rem;
   border: 1px solid var(--ds-border);
   border-radius: 12px;
   color: var(--ds-text-secondary);
   background: var(--ds-bg);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   font-size: 11px;
   line-height: 1.7;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
 
+.json-code-well {
+  padding: 1rem 1.25rem;
+  border: 1px solid var(--ds-border);
+  border-radius: 12px;
+  background: var(--ds-bg);
+}
+
+.json-code-toolbar {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 0.65rem;
+}
+
+.json-copy-button {
+  padding: 4px 9px;
+  border: 1px solid var(--ds-border);
+  border-radius: 7px;
+  color: var(--ds-muted);
+  background: var(--ds-panel);
+  font-size: 10px;
+  cursor: pointer;
+  transition: color 140ms ease, border-color 140ms ease, background 140ms ease;
+}
+
+.json-copy-button:hover {
+  border-color: var(--ds-border-active);
+  color: var(--ds-accent);
+  background: var(--ds-panel-alt);
+}
+
+.json-code-well .json-block {
+  max-height: 260px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  color: #e2e8f0;
+  background: transparent;
+}
+
+.json-key {
+  color: var(--ds-accent);
+}
+
+.json-string {
+  color: #e2e8f0;
+}
+
+.json-literal {
+  color: var(--ds-cyan);
+}
+
+.json-redacted {
+  color: var(--ds-replay);
+}
+
 .replay-section {
   margin-top: 24px;
-  padding: 16px;
-  border: 1px solid rgba(251, 113, 133, 0.25);
+  padding: 1.25rem;
+  border: 1px solid rgba(251, 113, 133, 0.28);
   border-radius: 14px;
   background: var(--ds-workspace);
 }
@@ -731,7 +789,7 @@
   border-radius: 10px;
   color: var(--ds-bg);
   background: var(--ds-replay);
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .replay-submit:hover:not(:disabled) {

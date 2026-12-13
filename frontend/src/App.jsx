@@ -29,6 +29,61 @@ function getPayloadPreview(body) {
   return preview.length > 120 ? `${preview.slice(0, 120)}…` : preview
 }
 
+async function copyJsonToClipboard(json) {
+  try {
+    await navigator.clipboard.writeText(json)
+  } catch (error) {
+    console.error('Could not copy JSON to the clipboard.', error)
+    window.alert('Clipboard access is unavailable. Select and copy the JSON manually.')
+  }
+}
+
+function JsonCodeBlock({ value }) {
+  const tokenPattern = /"(?:\\.|[^"\\])*"|-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?|\b(?:true|false|null)\b/g
+  const parts = []
+  let offset = 0
+  let tokenIndex = 0
+
+  for (const match of value.matchAll(tokenPattern)) {
+    const token = match[0]
+    if (match.index > offset) {
+      parts.push(value.slice(offset, match.index))
+    }
+
+    const isKey = token.startsWith('"') && /^\s*:/.test(value.slice(match.index + token.length))
+    let className = 'json-literal'
+    if (isKey) {
+      className = 'json-key'
+    } else if (token.startsWith('"')) {
+      className = JSON.parse(token) === '[REDACTED]' ? 'json-redacted' : 'json-string'
+    }
+
+    parts.push(<span className={className} key={tokenIndex}>{token}</span>)
+    tokenIndex += 1
+    offset = match.index + token.length
+  }
+
+  if (offset < value.length) {
+    parts.push(value.slice(offset))
+  }
+
+  return (
+    <div className="json-code-well">
+      <div className="json-code-toolbar">
+        <button
+          className="json-copy-button"
+          type="button"
+          aria-label="Copy JSON"
+          onClick={() => copyJsonToClipboard(value)}
+        >
+          Copy
+        </button>
+      </div>
+      <pre className="json-block">{parts}</pre>
+    </div>
+  )
+}
+
 function validateDestinationUrl(value) {
   if (!value.trim()) return 'Enter a destination URL.'
 
@@ -534,7 +589,7 @@ function EventDashboard({
             </section>
 
             <section className="detail-panel" aria-label="Selected event details">
-              {!selectedId ? (
+              <div className="detail-panel-scroll">{!selectedId ? (
                 <div className="detail-placeholder">Select an event to inspect its request.</div>
               ) : isDetailLoading ? (
                 <div className="detail-placeholder" role="status">Loading event details…</div>
@@ -575,18 +630,18 @@ function EventDashboard({
                   </dl>
                   <div className="detail-section">
                     <h3>Headers</h3>
-                    <pre className="json-block">{JSON.stringify(
+                    <JsonCodeBlock value={JSON.stringify(
                       Object.fromEntries(Object.entries(selectedEvent.headers || {}).map(([name, value]) => [
                         name,
                         SENSITIVE_HEADERS.has(name.toLowerCase()) ? '[REDACTED]' : value,
                       ])),
                       null,
                       2,
-                    )}</pre>
+                    )} />
                   </div>
                   <div className="detail-section">
                     <h3>Request body</h3>
-                    <pre className="json-block">{JSON.stringify(selectedEvent.body, null, 2)}</pre>
+                    <JsonCodeBlock value={JSON.stringify(selectedEvent.body, null, 2) ?? ''} />
                   </div>
                   <div className="detail-section replay-section">
                     <h3>Replay this event</h3>
@@ -634,7 +689,7 @@ function EventDashboard({
                     {selectedReplayState && <ReplayResult replayState={selectedReplayState} />}
                   </div>
                 </>
-              ) : null}
+              ) : null}</div>
             </section>
           </div>
         ) : null}
