@@ -62,7 +62,7 @@ The dashboard refreshes every three seconds. After signing in, create an inbox a
 
    `<PORT>` is the backend's configured `PORT`, defaulting to `5000`; it is not Vite's port. The URL points directly to the backend capture route.
 4. Select **Body → raw → JSON**, enter a synthetic payload, and send. The capture route returns `201 Created` with the `eventId` and captured event.
-5. The newly created inbox is selected in the dashboard. Its event appears on the next three-second poll. Select it to inspect headers and body. Use the inbox selector to switch between existing inboxes (including a `DEMO` inbox if one is present) and **All inboxes**.
+5. The newly created inbox is selected in the dashboard. Its event appears on the next three-second poll. Select it to inspect headers and body. Use the inbox selector to switch between listed inboxes or **All inboxes**. HookLens does not automatically seed a `DEMO` inbox.
 
 The dashboard uses `POST /api/dashboard/inboxes` and `GET /api/dashboard/inboxes`, both behind the existing HttpOnly dashboard session. Creation stores only the SHA-256 token hash. The one-time URL contains the raw token, so copy and handle it as a secret; it is never included in inbox-list responses or server logs.
 

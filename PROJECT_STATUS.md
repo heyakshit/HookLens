@@ -80,8 +80,8 @@ Milestone D — Frontend replay integration (backend browser-auth foundation com
 - [x] Add frontend inbox creation, one-time URL display/copy, and inbox switching
 - [x] Add focused tests for auth, token uniqueness/hash storage, URL generation, and capture association
 
-## Upcoming Tasks
-- [ ] Add a replay-history API and restore previous attempt results after a page reload
+## Deferred
+- Replay-history API and restoration of previous attempt results after a page reload; deferred and not part of the current MVP.
 
 ## Inbox Integration Verification
 - Focused inbox API tests verify URL generation from backend port/bind configuration and capture association using injected database clients.

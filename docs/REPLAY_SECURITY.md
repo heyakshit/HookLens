@@ -126,7 +126,7 @@ During this run, a backend process that did not inherit `REPLAY_API_TOKEN` retur
 
 Use only synthetic payloads and test credentials with the local receiver; `/inspect` echoes received headers. Its supported paths are `/success`, `/created`, `/bad-request`, `/unauthorized`, `/server-error`, `/slow`, `/timeout`, and `/inspect`.
 
-This is a local MVP bearer-token gate, not multi-user authentication, rate limiting, or per-user authorization. The synchronous request remains open for up to the pinned transport timeout. There is no replay history retrieval API or frontend replay UI yet. Arbitrary destination transformations of credentials cannot be reliably detected in returned text, although literal and common encoded forms are scrubbed. Redirects remain disabled.
+This is a local MVP bearer-token gate, not multi-user authentication, rate limiting, or per-user authorization. The synchronous request remains open for up to the pinned transport timeout. The frontend replay interface is implemented; replay-history retrieval through an API and restoration after a page reload are deferred. Arbitrary destination transformations of credentials cannot be reliably detected in returned text, although literal and common encoded forms are scrubbed. Redirects remain disabled.
 
 ## Tests
 
@@ -136,4 +136,4 @@ The validator, transport, and replay service tests use injected DNS/results and 
 npm test
 ```
 
-The backend automated suite now completes with 89 passing tests, including dashboard login/session/logout, invalid and expired sessions, cookie tampering, Origin enforcement, browser-authenticated replay, and the unchanged direct bearer route. Replay, destination/IP, transport, capture, and event retrieval coverage remains included. These tests use injected database clients where applicable. The separate live Supabase check recorded above verified one successful `/inspect` replay and persistence of that same attempt across a backend restart; it did not exercise every HTTP error, timeout, or connection-failure outcome against Supabase.
+The backend automated suite completed with 94 passing tests when checked on 13 December 2026, including dashboard login/session/logout, invalid and expired sessions, cookie tampering, Origin enforcement, browser-authenticated replay, and the unchanged direct bearer route. Replay, destination/IP, transport, capture, and event retrieval coverage remains included. These tests use injected database clients where applicable. The separate live Supabase check recorded above verified one successful `/inspect` replay and persistence of that same attempt across a backend restart; it did not exercise every HTTP error, timeout, or connection-failure outcome against Supabase.

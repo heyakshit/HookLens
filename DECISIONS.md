@@ -4,12 +4,12 @@
 ## Project Direction
 Build a webhook inspection, debugging, and replay platform.
 
-## Technology Stack (Planned)
+## Technology Stack (Current Implementation)
 - Frontend: React + Vite
 - Backend: Node.js + Express
 - Database: PostgreSQL
 - ORM: Prisma
-- Styling: Tailwind CSS
+- Styling: regular CSS (Tailwind CSS was part of the initial plan but is not used)
 
 ## Development Approach
 - Build the core MVP first.
@@ -93,8 +93,8 @@ Build a webhook inspection, debugging, and replay platform.
 - The shared sensitive-header classifier is applied before event storage, during list/detail serialization, and when preparing outbound replay headers. Credential-like custom names are redacted/filtered, and redacted placeholders are never forwarded. Replacement Authorization and X-API-Key values remain supported.
 - Destination replacement-credential scrubbing compares decoded URL path/query components and their nested percent-encoded forms before persistence. Only the sanitized copy is stored; delivery continues to use the unchanged validated destination.
 - The backend binds to `127.0.0.1` by default. Setting `API_LOCAL_ONLY=false` requires an explicit `API_HOST`; this is an explicit deployment choice. Vite targets `127.0.0.1:5000` so local proxy behavior remains consistent.
-- The replay route requires migration `20261211000000_add_replay_attempts` to be applied. This step did not apply it to Supabase; deployment remains a separate reviewed action. No replay UI or replay-history retrieval endpoint is included.
-- The initial Step 3E read-only check on 13 December 2026 found the migration pending and both `public."ReplayAttempt"` and `public."ReplayStatus"` absent; no write was performed during that check. After explicit project-owner approval, `prisma migrate deploy` applied the migration. `prisma migrate status` then reported the schema up to date, and catalog checks confirmed the enum labels, all 11 expected table columns, the event/start-time index, and the foreign key's `ON DELETE RESTRICT` action. End-to-end replay persistence and backend-restart verification remain pending.
+- At the end of Step 3D, migration `20261211000000_add_replay_attempts` still needed to be applied to Supabase, and neither the browser replay UI nor a replay-history endpoint was included at that checkpoint. The browser replay UI was added in the later frontend integration; replay-history retrieval remains deferred.
+- The initial Step 3E read-only check on 13 December 2026 found the migration pending and both `public."ReplayAttempt"` and `public."ReplayStatus"` absent; no write was performed during that check. After explicit project-owner approval, `prisma migrate deploy` applied the migration. `prisma migrate status` then reported the schema up to date, and catalog checks confirmed the enum labels, all 11 expected table columns, the event/start-time index, and the foreign key's `ON DELETE RESTRICT` action. End-to-end replay persistence and backend-restart verification were still pending at that checkpoint and were completed later as recorded below.
 - Step 3E end-to-end verification completed on 13 December 2026 using a synthetic captured POST and the local `/inspect` receiver. The authenticated replay API returned HTTP 201 with `SUCCEEDED` and receiver HTTP 200; the receiver confirmed the original method, payload, and safe test header, with authorization/cookie headers absent. A read-only Supabase query matched the response and showed the completed attempt fields. After a graceful backend restart, the same attempt ID and event were still present with the same status and timestamps. Replay history remains database-only because no history GET endpoint exists.
 
 ## Browser Dashboard Authentication and Frontend Replay

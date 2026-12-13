@@ -37,9 +37,7 @@ For local replay API testing, set a random `REPLAY_API_TOKEN` of at least 32 byt
 - Backend: Node.js + Express
 - Database: PostgreSQL
 - ORM: Prisma 7.10.1 with the PostgreSQL driver adapter
-- Styling: Tailwind CSS (planned)
-
-*The technology stack will be updated to reflect the actual implementation.*
+- Styling: regular CSS (Tailwind CSS is not used)
 
 ## Project Structure
 
