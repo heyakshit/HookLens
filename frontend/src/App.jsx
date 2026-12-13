@@ -29,7 +29,64 @@ function getPayloadPreview(body) {
   return preview.length > 120 ? `${preview.slice(0, 120)}…` : preview
 }
 
-function EventDashboard({ onLogout, sessionWarning }) {
+function validateDestinationUrl(value) {
+  if (!value.trim()) return 'Enter a destination URL.'
+
+  let destination
+  try {
+    destination = new URL(value.trim())
+  } catch {
+    return 'Enter a valid destination URL, including http:// or https://.'
+  }
+
+  if (destination.protocol !== 'http:' && destination.protocol !== 'https:') {
+    return 'Destination URLs must use HTTP or HTTPS.'
+  }
+  if (!destination.hostname) return 'The destination URL must include a hostname.'
+  if (destination.username || destination.password) return 'Remove the username and password from the destination URL.'
+  if (destination.hash) return 'Remove the fragment from the destination URL.'
+  return ''
+}
+
+function parseReplacementHeaders(value) {
+  if (!value.trim()) return { headers: undefined, error: '' }
+
+  let headers
+  try {
+    headers = JSON.parse(value)
+  } catch {
+    return { error: 'Replacement headers must be valid JSON.' }
+  }
+
+  if (!headers || typeof headers !== 'object' || Array.isArray(headers)) {
+    return { error: 'Replacement headers must be a JSON object.' }
+  }
+
+  const normalizedNames = new Set()
+  for (const [name, headerValue] of Object.entries(headers)) {
+    const normalizedName = name.toLowerCase()
+    if (normalizedName !== 'authorization' && normalizedName !== 'x-api-key') {
+      return { error: 'Only Authorization and X-API-Key can be replaced.' }
+    }
+    if (normalizedNames.has(normalizedName)) {
+      return { error: 'A replacement header can be supplied only once.' }
+    }
+    if (typeof headerValue !== 'string' || /[\r\n\0]/.test(headerValue) || /^\[redacted\]$/i.test(headerValue.trim())) {
+      return { error: 'Replacement header values must be valid strings.' }
+    }
+    normalizedNames.add(normalizedName)
+  }
+
+  return { headers, error: '' }
+}
+
+function EventDashboard({
+  onLogout,
+  sessionWarning,
+  replayState,
+  onReplayStateChange,
+  onSessionExpired,
+}) {
   const [events, setEvents] = useState([])
   const [selectedId, setSelectedId] = useState(null)
   const [selectedEvent, setSelectedEvent] = useState(null)
@@ -40,6 +97,10 @@ function EventDashboard({ onLogout, sessionWarning }) {
   const [detailError, setDetailError] = useState('')
   const [isConnected, setIsConnected] = useState(null)
   const eventRequestRef = useRef(null)
+  const replayInFlightRef = useRef(false)
+  const [destinationUrl, setDestinationUrl] = useState('')
+  const [replacementHeadersText, setReplacementHeadersText] = useState('')
+  const [replayFormError, setReplayFormError] = useState('')
 
   const loadEvents = useCallback(async () => {
     const controller = new AbortController()
@@ -123,10 +184,66 @@ function EventDashboard({ onLogout, sessionWarning }) {
     setSelectedId(eventId)
   }
 
+  async function handleReplay(event) {
+    event.preventDefault()
+    if (!selectedEvent || replayInFlightRef.current || replayState?.status === 'running') return
+
+    const trimmedDestination = destinationUrl.trim()
+    const destinationError = validateDestinationUrl(trimmedDestination)
+    if (destinationError) {
+      setReplayFormError(destinationError)
+      return
+    }
+
+    const parsedHeaders = parseReplacementHeaders(replacementHeadersText)
+    if (parsedHeaders.error) {
+      setReplayFormError(parsedHeaders.error)
+      return
+    }
+
+    const eventId = selectedEvent.id
+    const requestBody = {
+      destinationUrl: trimmedDestination,
+      ...(parsedHeaders.headers === undefined ? {} : { replacementHeaders: parsedHeaders.headers }),
+    }
+    replayInFlightRef.current = true
+    setReplayFormError('')
+    setDestinationUrl('')
+    setReplacementHeadersText('')
+    onReplayStateChange({ eventId, status: 'running' })
+
+    try {
+      const data = await apiRequest(`/api/dashboard/events/${encodeURIComponent(eventId)}/replays`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(requestBody),
+      })
+
+      if (!data?.attempt || typeof data.attempt.status !== 'string') {
+        throw new Error('The backend returned an unexpected replay response.')
+      }
+
+      onReplayStateChange({ eventId, status: 'complete', attempt: data.attempt })
+    } catch (error) {
+      const message = error.status === 401
+        ? 'Your dashboard session expired. Sign in again to continue.'
+        : error.status === 0 || error.status >= 500
+          ? 'The replay result could not be confirmed. The destination may have received the request; check before trying again.'
+        : error.message || 'The replay request could not be completed.'
+      onReplayStateChange({ eventId, status: 'error', error: message })
+      if (error.status === 401) onSessionExpired()
+    } finally {
+      replayInFlightRef.current = false
+    }
+  }
+
   async function handleRefresh() {
     setIsRefreshing(true)
     await loadEvents()
   }
+
+  const replayIsRunning = replayState?.status === 'running'
+  const selectedReplayState = replayState?.eventId === selectedEvent?.id ? replayState : null
 
   return (
     <div className="app-shell">
@@ -252,6 +369,51 @@ function EventDashboard({ onLogout, sessionWarning }) {
                     <h3>Request body</h3>
                     <pre className="json-block">{JSON.stringify(selectedEvent.body, null, 2)}</pre>
                   </div>
+                  <div className="detail-section replay-section">
+                    <h3>Replay this event</h3>
+                    <p className="replay-help">
+                      The original method and captured request bytes are replayed. Only Authorization and X-API-Key can be replaced; replacement values are not saved in the event or attempt.
+                    </p>
+                    <form className="replay-form" onSubmit={handleReplay}>
+                      <label htmlFor="replay-destination">Destination URL</label>
+                      <input
+                        id="replay-destination"
+                        type="url"
+                        value={destinationUrl}
+                        onChange={(event) => setDestinationUrl(event.target.value)}
+                        placeholder="https://example.com/webhook"
+                        required
+                        disabled={replayIsRunning}
+                      />
+                      <label htmlFor="replay-replacement-headers">Replacement headers (optional JSON)</label>
+                      <textarea
+                        id="replay-replacement-headers"
+                        value={replacementHeadersText}
+                        onChange={(event) => setReplacementHeadersText(event.target.value)}
+                        placeholder={'{\n  "Authorization": "Bearer …"\n}'}
+                        rows={4}
+                        spellCheck="false"
+                        disabled={replayIsRunning}
+                      />
+                      {replayFormError && <p className="replay-form-error" role="alert">{replayFormError}</p>}
+                      <button
+                        className="refresh-button replay-submit"
+                        type="submit"
+                        disabled={
+                          !destinationUrl.trim()
+                          || replayIsRunning
+                        }
+                      >
+                        {replayIsRunning
+                          ? 'Replay running…'
+                          : 'Replay event'}
+                      </button>
+                    </form>
+                    {replayIsRunning && !selectedReplayState && (
+                      <p className="replay-pending-note" role="status">Another replay is still running. Wait for it to finish before starting another.</p>
+                    )}
+                    {selectedReplayState && <ReplayResult replayState={selectedReplayState} />}
+                  </div>
                 </>
               ) : null}
             </section>
@@ -270,6 +432,74 @@ function isValidSession(data) {
 
   const expiryTime = Date.parse(data.expiresAt)
   return Number.isFinite(expiryTime) && expiryTime > Date.now()
+}
+
+function ReplayResult({ replayState }) {
+  if (replayState.status === 'running') {
+    return <div className="replay-result replay-pending" role="status">Sending the replay and waiting for the destination response…</div>
+  }
+
+  if (replayState.status === 'error') {
+    return <div className="replay-result replay-failure" role="alert">{replayState.error}</div>
+  }
+
+  const { attempt } = replayState
+  if (!attempt) return null
+
+  const succeeded = attempt.status === 'SUCCEEDED'
+  const responseBody = typeof attempt.responseBody === 'string' && attempt.responseBody.length > 0
+    ? attempt.responseBody
+    : 'No response body recorded.'
+
+  return (
+    <section className={`replay-result ${succeeded ? 'replay-success' : 'replay-failure'}`} aria-label="Replay result">
+      <div className="replay-result-heading">
+        <h4>{succeeded ? 'Delivery succeeded' : 'Delivery failed'}</h4>
+        <span className="replay-status">{attempt.status}</span>
+      </div>
+      <dl className="replay-result-grid">
+        <div>
+          <dt>Attempt ID</dt>
+          <dd>{attempt.id || 'Unavailable'}</dd>
+        </div>
+        <div>
+          <dt>HTTP response</dt>
+          <dd>{attempt.httpStatus === null || attempt.httpStatus === undefined ? 'No HTTP response received' : attempt.httpStatus}</dd>
+        </div>
+        <div>
+          <dt>Stored response</dt>
+          <dd>{attempt.responseBodyTruncated ? 'Truncated' : 'Complete'}</dd>
+        </div>
+        <div>
+          <dt>Duration</dt>
+          <dd>{Number.isFinite(attempt.durationMs) ? `${attempt.durationMs} ms` : 'Unavailable'}</dd>
+        </div>
+        <div>
+          <dt>Started</dt>
+          <dd>{attempt.startedAt ? formatTimestamp(attempt.startedAt) : 'Unavailable'}</dd>
+        </div>
+        {attempt.completedAt && (
+          <div>
+            <dt>Completed</dt>
+            <dd>{formatTimestamp(attempt.completedAt)}</dd>
+          </div>
+        )}
+      </dl>
+      {attempt.errorCode && (
+        <p className="replay-error-detail">Error: <code>{attempt.errorCode}</code></p>
+      )}
+      {!succeeded && attempt.status === 'HTTP_ERROR' && !attempt.errorCode && (
+        <p className="replay-error-detail">The destination returned an unsuccessful HTTP response.</p>
+      )}
+      <div className="replay-response-body">
+        <h5>Response body</h5>
+        <pre className="json-block">{responseBody}</pre>
+        {attempt.responseBodyTruncated && (
+          <p className="replay-truncated">The response body was truncated to fit the storage limit.</p>
+        )}
+      </div>
+    </section>
+  )
 }
 
 function AuthFrame({ children }) {
@@ -295,6 +525,14 @@ function App() {
   const [sessionWarning, setSessionWarning] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [sessionCheckAttempt, setSessionCheckAttempt] = useState(0)
+  const [replayState, setReplayState] = useState(null)
+
+  const handleSessionExpired = useCallback(() => {
+    setExpiresAt(null)
+    setAuthStatus('anonymous')
+    setSessionWarning('')
+    setAuthError('Your dashboard session expired. Sign in again to continue.')
+  }, [])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -450,6 +688,16 @@ function App() {
           <p className="subtitle">Enter your dashboard password to inspect webhook events.</p>
           {authError && <div className="error-banner auth-message" role="alert">{authError}</div>}
           {authNotice && <div className="auth-notice" role="status">{authNotice}</div>}
+          {replayState?.status === 'running' && (
+            <div className="auth-notice" role="status">
+              A replay request is still in progress. Sign in and select the same event to see its result; avoid submitting it again while it is running.
+            </div>
+          )}
+          {replayState?.status === 'complete' && (
+            <div className="auth-notice" role="status">
+              A replay result is available in this tab. Sign in and select its event to view the result.
+            </div>
+          )}
           <form className="auth-form" onSubmit={handleLogin}>
             <label htmlFor="dashboard-password">Dashboard password</label>
             <input
@@ -482,6 +730,9 @@ function App() {
     <EventDashboard
       onLogout={handleLogout}
       sessionWarning={sessionWarning}
+      replayState={replayState}
+      onReplayStateChange={setReplayState}
+      onSessionExpired={handleSessionExpired}
     />
   )
 }

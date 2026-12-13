@@ -68,7 +68,15 @@ Milestone D — Frontend replay integration (backend browser-auth foundation com
 - [x] Add frontend login, startup session verification, and logout using the browser-safe API
 - [x] Keep event fetching and polling gated behind authenticated session state
 - [x] Run frontend lint and production build
+- [x] Add destination URL and optional replacement-header inputs to the selected event detail view
+- [x] Submit replays through the browser-authenticated dashboard route without exposing the replay token
+- [x] Display delivery status, HTTP status, response body/truncation, duration, timestamps, and errors
+- [x] Preserve replay progress/results in memory across session expiry while the request completes
+- [x] Run frontend lint and production build after replay integration
 
 ## Upcoming Tasks
-- [ ] Add destination and optional replacement-header inputs to the selected event detail view
-- [ ] Display replay delivery results and errors
+- [ ] Add a replay-history API and restore previous attempt results after a page reload
+
+## Verification Notes
+- Frontend lint and production build pass; the existing backend suite passes all 89 tests.
+- A live browser replay was not exercised for this frontend change. The local backend environment does not currently define `DASHBOARD_PASSWORD`, `DASHBOARD_SESSION_SECRET`, or `DASHBOARD_ORIGIN`; configure these before manual dashboard login and replay testing.

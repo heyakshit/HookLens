@@ -23,7 +23,7 @@ HookLens aims to simplify this process by providing a centralized platform to ca
 
 Webhook captures, event lists, and event details are persisted in the development Supabase PostgreSQL database. Event retrieval is newest-first and omits raw request bytes; sensitive headers are redacted. See [docs/WEBHOOK_CAPTURE.md](./docs/WEBHOOK_CAPTURE.md) for setup and Postman instructions.
 
-The backend exposes a synchronous replay endpoint protected by a backend-only bearer token. The React app now checks the dashboard session on startup and provides password login and logout through the backend's HttpOnly session cookie. The replay token remains server-only. Configure `DASHBOARD_PASSWORD`, `DASHBOARD_SESSION_SECRET`, and `DASHBOARD_ORIGIN` in ignored `backend/.env`; see [docs/REPLAY_SECURITY.md](./docs/REPLAY_SECURITY.md). Replay controls are not implemented in the frontend yet.
+The React dashboard supports password login through the backend's HttpOnly session cookie and can replay a selected event to an HTTP or HTTPS destination. It sends the destination and optional Authorization/X-API-Key replacements through the browser-authenticated route; the backend uses the original captured method and request bytes. Replay delivery status, response details, timing, and safe error codes are shown in the event detail view. The backend-only replay token remains server-side. Configure `DASHBOARD_PASSWORD`, `DASHBOARD_SESSION_SECRET`, and `DASHBOARD_ORIGIN` in ignored `backend/.env`; see [docs/REPLAY_SECURITY.md](./docs/REPLAY_SECURITY.md).
 
 The replay-attempt migration was applied to the configured development Supabase database on 13 December 2026. Prisma reports the schema up to date, and the `ReplayAttempt` table, `ReplayStatus` enum, expected columns/index, and restrictive event foreign key were verified. An end-to-end replay to the local receiver returned API HTTP 201 and delivery status `SUCCEEDED` with receiver HTTP 200; the same attempt remained in Supabase after a graceful backend restart.
 
@@ -58,7 +58,7 @@ Persistent webhook capture, event list/detail retrieval, and the backend replay 
 
 ## Project Scope
 
-The initial goal is to build a functional webhook capture, inspection, and replay workflow.
+Previous replay results are shown during the current dashboard session. Replay history retrieval is not yet available through an API, so earlier attempts are not restored after a page reload. The initial goal is to build a functional webhook capture, inspection, and replay workflow.
 
 Advanced features such as background queues, automated retry infrastructure, and distributed processing are outside the initial MVP scope.
 
