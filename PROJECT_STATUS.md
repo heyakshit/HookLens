@@ -4,7 +4,7 @@
 **Last Updated:** 13 December 2026
 
 ## Current Phase
-Milestone C — Replay persistence and API (Step 3D)
+Milestone C — Backend replay verification (Step 3E)
 
 ## Completed
 - [x] Project directory created
@@ -54,9 +54,12 @@ Milestone C — Replay persistence and API (Step 3D)
 - [x] Redact replacement credentials from decoded and encoded destination path/query components before persistence
 - [x] Apply shared credential-like header filtering to webhook capture, event responses, and replay forwarding
 - [x] Add regression tests for credential URL encodings, sensitive header flows, and redacted placeholders
+- [x] Run the complete backend automated suite: 80 tests passed
+- [x] Add injected-Prisma regression coverage for webhook capture and event list/detail redaction
+- [x] Check the replay migration state and confirm its table and enum are not present in development Supabase
 
 ## Upcoming Tasks
 - [ ] Review and apply the replay-attempt migration to the development database
-- [ ] Configure a local backend-only REPLAY_API_TOKEN and test the endpoint against the development database after migration review
-- [ ] Integrate replay controls and replay history with the frontend (Step 3E)
-- [ ] Test and document the complete replay workflow
+- [ ] After migration approval/application, test replay persistence against Supabase, including survival across backend restarts
+- [ ] Run the documented local receiver workflow against the database-backed replay API
+- [ ] Begin frontend replay integration after backend verification is complete

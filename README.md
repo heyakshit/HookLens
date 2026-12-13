@@ -23,7 +23,7 @@ HookLens aims to simplify this process by providing a centralized platform to ca
 
 Webhook captures, event lists, and event details are persisted in the development Supabase PostgreSQL database. Event retrieval is newest-first and omits raw request bytes; sensitive headers are redacted. See [docs/WEBHOOK_CAPTURE.md](./docs/WEBHOOK_CAPTURE.md) for setup and Postman instructions.
 
-The backend now exposes a synchronous replay endpoint and persists each attempt using the existing `ReplayAttempt` schema. The endpoint is protected by a backend-only bearer token and requires the replay-attempt migration to be applied first. Application of that migration to Supabase is still unconfirmed; see [docs/REPLAY_SECURITY.md](./docs/REPLAY_SECURITY.md) before trying the endpoint. The frontend has no replay controls yet.
+The backend exposes a synchronous replay endpoint protected by a backend-only bearer token. A read-only Prisma status check on 13 December 2026 found the replay-attempt migration pending; the `ReplayAttempt` table and `ReplayStatus` enum are absent from the configured development Supabase database. Replay persistence has not been tested against Supabase and the endpoint is not ready for live replay use until the migration is reviewed and approved. See [docs/REPLAY_SECURITY.md](./docs/REPLAY_SECURITY.md) for status and the safe verification procedure. The frontend has no replay controls yet.
 
 For local replay API testing, set a random `REPLAY_API_TOKEN` of at least 32 bytes in ignored `backend/.env`. The server binds to `127.0.0.1` by default, and the Vite proxy forwards `/api` requests to that address. See the replay security guide for the request contract and configuration details.
 

@@ -62,7 +62,35 @@ Missing or invalid credentials return 401. Replay authentication that is not con
 
 Set `REPLAY_API_TOKEN` in ignored `backend/.env` (loaded by the existing `dotenv/config` setup), using at least 32 random bytes. Generate a local value with Node's `crypto.randomBytes(32).toString('base64url')`, then keep it only in the backend environment. Do not use a `VITE_*` variable or expose the token to React. The checked-in `.env.example` contains only a blank placeholder. For local development, the server binds to `127.0.0.1`. Binding elsewhere requires explicit `API_LOCAL_ONLY=false` and `API_HOST` configuration. Vite's `/api` proxy targets `http://127.0.0.1:5000`.
 
-The endpoint depends on migration `backend/prisma/migrations/20261211000000_add_replay_attempts/`. Its application to the development Supabase database has not been confirmed, and this implementation did not apply it. Review and apply it separately before database-backed endpoint testing. No migration is run by the automated replay tests.
+### Step 3E migration and manual verification
+
+The replay migration is `backend/prisma/migrations/20261211000000_add_replay_attempts/migration.sql`. A read-only `prisma migrate status` check on 13 December 2026 reported it pending on the configured development Supabase database. A read-only PostgreSQL catalog query confirmed that `public."ReplayAttempt"` and the `public."ReplayStatus"` enum are both absent. No migration was applied and no database writes were performed during this check. The SQL is additive: it creates the enum, table, event/start-time index, and restrictive event foreign key.
+
+After explicit review and approval, the safe application command is `npm exec prisma -- migrate deploy` from `backend/`; Prisma 7 reads the migration connection from `DIRECT_URL`. Then run `npm exec prisma -- migrate status` and repeat the catalog check. `migrate deploy` applies pending migrations without a shadow database. Do not use `migrate reset` or `db push`; no migration is run by automated tests. Until this migration is applied and verified, do not treat replay persistence as database-verified.
+
+#### Manual end-to-end procedure (after migration approval)
+
+1. In ignored `backend/.env`, configure `NODE_ENV=development`, `ALLOW_LOCAL_REPLAY=true`, and a private `REPLAY_API_TOKEN` of at least 32 bytes. Keep `API_LOCAL_ONLY=true`; never place the replay token in a Vite variable or paste it into logs.
+2. Start the receiver in one terminal with `cd testing/receiver` then `npm start`. It listens on `127.0.0.1:6000`.
+3. Start HookLens in another terminal with `cd backend` then `npm run dev`.
+4. Provision or reuse a development inbox with `npm run inbox:create -- "Step 3E verification"`. Keep the receiving token local; the provisioning command stores it in ignored `backend/.env.local`.
+5. In Postman, POST JSON to `http://127.0.0.1:5000/api/inboxes/<receiving-token>/webhooks` with `Content-Type: application/json`, a safe test header such as `X-Replay-Test: step-3e`, and a synthetic JSON body. Record the returned `eventId`.
+6. GET `http://127.0.0.1:5000/api/events/<event-id>` and confirm the method, safe headers, and body. The response must omit `rawBody` and redact credential-like headers.
+7. POST to `http://127.0.0.1:5000/api/events/<event-id>/replays` with `Authorization: Bearer <local-replay-token>` and JSON `{"destinationUrl":"http://127.0.0.1:6000/inspect"}`. The API should return `201` with a safe attempt envelope. `/inspect` should show the original method/body and safe headers; transport-controlled headers are reconstructed and sensitive headers are filtered.
+8. Try destinations `/success` and `/created` for successful statuses, `/bad-request`, `/unauthorized`, and `/server-error` for `HTTP_ERROR`, `/slow` for a response before the 10-second transport timeout, and `/timeout` for `TIMED_OUT` after the transport timeout. Each successfully persisted attempt should still return API status `201`.
+9. In the Supabase SQL editor, verify attempt rows without selecting their destination URLs or credentials:
+
+   ```sql
+   SELECT id, "eventId", status, "httpStatus", "responseBodyTruncated",
+          "durationMs", "startedAt", "completedAt"
+   FROM public."ReplayAttempt"
+   ORDER BY "startedAt" DESC
+   LIMIT 10;
+   ```
+
+10. Restart the backend, query the same row by its attempt `id`, and confirm its status and timestamps remain present. There is no replay-history GET route yet, so persistence across restart is verified through the database rather than the API.
+
+Use only synthetic payloads and test credentials with the local receiver; `/inspect` echoes received headers. Its supported paths are `/success`, `/created`, `/bad-request`, `/unauthorized`, `/server-error`, `/slow`, `/timeout`, and `/inspect`.
 
 This is a local MVP bearer-token gate, not multi-user authentication, rate limiting, or per-user authorization. The synchronous request remains open for up to the pinned transport timeout. There is no replay history retrieval API or frontend replay UI yet. Arbitrary destination transformations of credentials cannot be reliably detected in returned text, although literal and common encoded forms are scrubbed. Redirects remain disabled.
 
@@ -73,3 +101,5 @@ The validator, transport, and replay service tests use injected DNS/results and 
 ```sh
 npm test
 ```
+
+The 80-test backend suite currently covers replay preparation and delivery, authentication, injected persistence outcomes, destination/IP validation, pinned transport, webhook capture redaction, and event list/detail redaction. These are automated tests with injected database clients; they do not establish live Supabase persistence. Persistence across a backend restart and the end-to-end receiver workflow remain pending migration approval and database-backed verification.
