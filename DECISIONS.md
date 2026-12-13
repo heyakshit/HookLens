@@ -41,6 +41,12 @@ Build a webhook inspection, debugging, and replay platform.
 - Request bytes are captured before parsing. JSON and text bodies retain structured API representations; other media types retain bytes and nullable JSON bodies.
 - Captured request paths use a token-redacted route template. Stage 1 initially used a temporary event cache; Stage 2 replaced it with persistent retrieval.
 
+## Dashboard Inbox Management
+- `GET /api/dashboard/inboxes` requires a valid dashboard session and lists only inbox IDs, names, and creation timestamps. `POST /api/dashboard/inboxes` requires the dashboard session and exact configured Origin; it accepts an optional name, returns a one-time webhook URL, and never returns `tokenHash`.
+- Dashboard and CLI provisioning share `generateInboxToken()` and `hashInboxToken()`. Tokens contain 32 cryptographically random bytes encoded as base64url. The unique database constraint on `tokenHash` is the final uniqueness guard; the dashboard retries a rare unique-hash collision before reporting failure.
+- Generated webhook URLs use `WEBHOOK_BASE_URL` when configured. Otherwise they derive `http://<backend-bind-host>:<actual-PORT>` from the same bind and port helpers used by the server; local defaults are `127.0.0.1` and port 5000. Wildcard binds require an explicit advertised base URL. The setting must be an HTTP(S) origin without a path or credentials.
+- `GET /api/events` remains compatible and returns all newest events when no filter is provided. `GET /api/events?inboxId=<uuid>` filters the same response to that inbox. No schema change was required; `WebhookEvent.inboxId` already records the relationship.
+
 ## Persistent Event Retrieval Stage 2
 - `GET /api/events` queries the newest 500 database events, ordered by `receivedAt` descending, and returns `{ events, count }` where `count` is the number returned.
 - `GET /api/events/:id` queries PostgreSQL by event UUID and returns `{ event }`, or the established 404 response for malformed or unknown IDs.

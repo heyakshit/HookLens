@@ -48,7 +48,25 @@ Open the Vite URL printed in the frontend terminal (normally `http://localhost:5
 
 The API returns **201 Created** with `status`, `message`, `eventId`, and the captured `event`. Unknown tokens return `404`. Credential headers such as `Authorization`, `Cookie`, and API-key headers are stored as `[REDACTED]`. The returned event omits `rawBody`, and its path uses a token-redacted route template.
 
-The dashboard refreshes every three seconds. Select an event to load its details, including the request headers and formatted JSON body. Send another POST with a different body to see a second event at the top of the list.
+The dashboard refreshes every three seconds. After signing in, create an inbox and copy its generated URL; the URL is shown only in the creation response and dashboard state. Select an inbox to see only its events, or choose **All inboxes** to retain the existing all-event view. Select an event to load its details, including the request headers and formatted JSON body.
+
+## Create a dashboard inbox and capture a webhook locally
+
+1. Start the backend and frontend as described above, then sign in to the dashboard.
+2. Select **Create inbox**, enter a name, and submit. Copy the displayed webhook URL immediately. The raw token cannot be recovered from the database or inbox list after this response is gone.
+3. In Postman, create a **POST** request and paste the copied URL. With the default local backend settings it has this form:
+
+   ```text
+   http://127.0.0.1:<PORT>/api/inboxes/<TOKEN>/webhooks
+   ```
+
+   `<PORT>` is the backend's configured `PORT`, defaulting to `5000`; it is not Vite's port. The URL points directly to the backend capture route.
+4. Select **Body → raw → JSON**, enter a synthetic payload, and send. The capture route returns `201 Created` with the `eventId` and captured event.
+5. The newly created inbox is selected in the dashboard. Its event appears on the next three-second poll. Select it to inspect headers and body. Use the inbox selector to switch between existing inboxes (including a `DEMO` inbox if one is present) and **All inboxes**.
+
+The dashboard uses `POST /api/dashboard/inboxes` and `GET /api/dashboard/inboxes`, both behind the existing HttpOnly dashboard session. Creation stores only the SHA-256 token hash. The one-time URL contains the raw token, so copy and handle it as a secret; it is never included in inbox-list responses or server logs.
+
+By default, the generated URL origin is based on the backend's actual bind host and `PORT` (local binding defaults to `127.0.0.1`, port defaults to `5000`). To advertise a deployed endpoint, set `WEBHOOK_BASE_URL` in ignored `backend/.env`, for example `https://hooks.example.com`. It must be an HTTP(S) origin without a path, query, fragment, or credentials. A wildcard bind such as `0.0.0.0` requires this setting so HookLens does not publish an unusable wildcard URL. Configure the public origin reachable by the webhook sender; do not use the Vite development-server origin.
 
 ## API routes
 
@@ -57,7 +75,10 @@ The dashboard refreshes every three seconds. Select an event to load its details
 | `GET` | `/api/health` | Confirm the API is running. |
 | `POST` | `/api/inboxes/:token/webhooks` | Capture a request using the inbox's receiving token and return its event ID. |
 | `GET` | `/api/events` | Return `{ "events": [...], "count": n }`, newest first. |
+| `GET` | `/api/events?inboxId=<uuid>` | Return newest events for one inbox, with the same response shape. |
 | `GET` | `/api/events/:id` | Return `{ "event": {...} }`, or `404` when it does not exist. |
+| `GET` | `/api/dashboard/inboxes` | Authenticated list of inbox IDs, names, and creation timestamps; receiving tokens are omitted. |
+| `POST` | `/api/dashboard/inboxes` | Authenticated inbox creation; accepts `{ "name": "..." }` and returns a one-time `webhookUrl`. |
 
 The capture route accepts empty bodies, JSON, plain text, URL-encoded forms, and other content types up to 100 KB. JSON is parsed into its structured value, text and URL-encoded forms are represented as text/objects, and other binary content has a nullable structured body. Exact input bytes are saved separately in `rawBody`. Malformed JSON returns `400`.
 
@@ -65,7 +86,7 @@ The capture route accepts empty bodies, JSON, plain text, URL-encoded forms, and
 
 New events are persisted in PostgreSQL before the capture API responds. `GET /api/events` reads the newest 500 events from PostgreSQL, ordered by `receivedAt` descending, and returns `{ "events": [...], "count": n }`. `GET /api/events/:id` reads an individual event by UUID and returns `{ "event": {...} }`; unknown or malformed IDs return `404`. The 500-event list limit preserves the previous dashboard behavior while avoiding an unbounded response. Because both capture and retrieval use PostgreSQL, a newly captured event appears on the next dashboard poll and remains available after a backend restart.
 
-The API serializer omits `rawBody` from both list and detail responses. Sensitive headers are redacted before storage and re-redacted on retrieval. Prisma query errors use the existing centralized Express error handler, which returns a generic `500` message to clients.
+The API serializer omits `rawBody` from both list and detail responses. Sensitive headers are redacted before storage and re-redacted on retrieval. The list route accepts an optional valid inbox UUID filter; without it, the established all-inbox newest-first listing is unchanged. Prisma query errors use the existing centralized Express error handler, which returns a generic `500` message to clients.
 
 ## Database foundation
 

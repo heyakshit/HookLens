@@ -138,8 +138,8 @@ test('dashboard login rejects invalid credentials and foreign or missing origins
 
 test('dashboard authentication fails closed when password or session configuration is missing', async () => {
   const auth = createDashboardAuth({
-    password: undefined,
-    sessionSecret: undefined,
+    password: '',
+    sessionSecret: '',
     dashboardOrigin: ORIGIN,
     replayAuth: createInternalReplayAuthMiddleware({ getExpectedToken: () => REPLAY_TOKEN }),
   });

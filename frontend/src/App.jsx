@@ -80,6 +80,14 @@ function parseReplacementHeaders(value) {
   return { headers, error: '' }
 }
 
+async function requestInboxList(signal) {
+  const data = await apiRequest('/api/dashboard/inboxes', signal ? { signal } : {})
+  if (!Array.isArray(data.inboxes)) {
+    throw new Error('The backend returned an unexpected inbox list.')
+  }
+  return data.inboxes
+}
+
 function EventDashboard({
   onLogout,
   sessionWarning,
@@ -96,11 +104,68 @@ function EventDashboard({
   const [apiError, setApiError] = useState('')
   const [detailError, setDetailError] = useState('')
   const [isConnected, setIsConnected] = useState(null)
+  const [inboxes, setInboxes] = useState([])
+  const [selectedInboxId, setSelectedInboxId] = useState('')
+  const [isLoadingInboxes, setIsLoadingInboxes] = useState(true)
+  const [inboxError, setInboxError] = useState('')
+  const [isCreateFormOpen, setIsCreateFormOpen] = useState(false)
+  const [inboxName, setInboxName] = useState('')
+  const [isCreatingInbox, setIsCreatingInbox] = useState(false)
+  const [createdWebhookUrl, setCreatedWebhookUrl] = useState('')
+  const [inboxNotice, setInboxNotice] = useState('')
+  const [copyNotice, setCopyNotice] = useState('')
   const eventRequestRef = useRef(null)
   const replayInFlightRef = useRef(false)
   const [destinationUrl, setDestinationUrl] = useState('')
   const [replacementHeadersText, setReplacementHeadersText] = useState('')
   const [replayFormError, setReplayFormError] = useState('')
+
+  const loadInboxes = useCallback(async (signal) => {
+    try {
+      const loadedInboxes = await requestInboxList(signal)
+      setInboxes(loadedInboxes)
+      setInboxError('')
+    } catch (error) {
+      if (signal?.aborted) return
+      if (error.status === 401) {
+        onSessionExpired()
+      } else {
+        setInboxError(error.message || 'Could not load inboxes.')
+      }
+    } finally {
+      if (!signal?.aborted) setIsLoadingInboxes(false)
+    }
+  }, [onSessionExpired])
+
+  useEffect(() => {
+    const controller = new AbortController()
+    let isCurrent = true
+
+    async function loadInitialInboxes() {
+      try {
+        const loadedInboxes = await requestInboxList(controller.signal)
+        if (isCurrent) {
+          setInboxes(loadedInboxes)
+          setInboxError('')
+        }
+      } catch (error) {
+        if (!isCurrent || controller.signal.aborted) return
+        if (error.status === 401) {
+          onSessionExpired()
+        } else {
+          setInboxError(error.message || 'Could not load inboxes.')
+        }
+      } finally {
+        if (isCurrent) setIsLoadingInboxes(false)
+      }
+    }
+
+    loadInitialInboxes()
+    return () => {
+      isCurrent = false
+      controller.abort()
+    }
+  }, [onSessionExpired])
 
   const loadEvents = useCallback(async () => {
     const controller = new AbortController()
@@ -108,7 +173,8 @@ function EventDashboard({
     eventRequestRef.current = controller
 
     try {
-      const data = await apiRequest('/api/events', { signal: controller.signal })
+      const query = selectedInboxId ? `?inboxId=${encodeURIComponent(selectedInboxId)}` : ''
+      const data = await apiRequest(`/api/events${query}`, { signal: controller.signal })
 
       if (!Array.isArray(data.events)) {
         throw new Error('The server returned an unexpected events response.')
@@ -130,7 +196,7 @@ function EventDashboard({
         setIsRefreshing(false)
       }
     }
-  }, [])
+  }, [selectedInboxId])
 
   useEffect(() => {
     const initialLoadId = window.setTimeout(loadEvents, 0)
@@ -182,6 +248,81 @@ function EventDashboard({
     setDetailError('')
     setIsDetailLoading(true)
     setSelectedId(eventId)
+  }
+
+  function handleInboxChange(event) {
+    setSelectedInboxId(event.target.value)
+    setSelectedId(null)
+    setSelectedEvent(null)
+    setDetailError('')
+    setCreatedWebhookUrl('')
+    setCopyNotice('')
+    setInboxNotice('')
+    setInboxError('')
+  }
+
+  async function handleCreateInbox(event) {
+    event.preventDefault()
+    const trimmedName = inboxName.trim()
+    if (!trimmedName || isCreatingInbox) return
+
+    setIsCreatingInbox(true)
+    setInboxError('')
+    setInboxNotice('')
+    setCreatedWebhookUrl('')
+    setCopyNotice('')
+
+    try {
+      const data = await apiRequest('/api/dashboard/inboxes', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: trimmedName }),
+      })
+      const createdInbox = data?.inbox
+      if (
+        !createdInbox
+        || typeof createdInbox.id !== 'string'
+        || typeof createdInbox.webhookUrl !== 'string'
+        || !createdInbox.webhookUrl.startsWith('http')
+      ) {
+        throw new Error('The backend returned an unexpected inbox response.')
+      }
+
+      const { webhookUrl, ...inboxForList } = createdInbox
+      setInboxes((current) => [inboxForList, ...current.filter((inbox) => inbox.id !== inboxForList.id)])
+      setSelectedInboxId(inboxForList.id)
+      setSelectedId(null)
+      setSelectedEvent(null)
+      setInboxName('')
+      setCreatedWebhookUrl(webhookUrl)
+      setInboxNotice('Inbox created. Copy its webhook URL now; it is only returned during creation.')
+      setIsCreateFormOpen(false)
+    } catch (error) {
+      if (error.status === 401) {
+        onSessionExpired()
+      } else if (error.status === 0 || error.status >= 500) {
+        setInboxError('The response was lost, so creation may have succeeded. Reload the inbox list before trying again; an inbox token cannot be recovered after creation.')
+      } else {
+        setInboxError(error.message || 'Could not create the inbox.')
+      }
+    } finally {
+      setIsCreatingInbox(false)
+    }
+  }
+
+  async function handleCopyWebhookUrl() {
+    if (!createdWebhookUrl) return
+    try {
+      await navigator.clipboard.writeText(createdWebhookUrl)
+      setCopyNotice('Webhook URL copied.')
+    } catch {
+      setCopyNotice('Clipboard access is unavailable. Select and copy the URL above.')
+    }
+  }
+
+  async function handleReloadInboxes() {
+    setIsLoadingInboxes(true)
+    await loadInboxes()
   }
 
   async function handleReplay(event) {
@@ -244,6 +385,7 @@ function EventDashboard({
 
   const replayIsRunning = replayState?.status === 'running'
   const selectedReplayState = replayState?.eventId === selectedEvent?.id ? replayState : null
+  const selectedInbox = inboxes.find((inbox) => inbox.id === selectedInboxId)
 
   return (
     <div className="app-shell">
@@ -261,11 +403,81 @@ function EventDashboard({
 
       <main className="dashboard">
         {sessionWarning && <div className="error-banner" role="status">{sessionWarning}</div>}
+        <section className="inbox-manager" aria-label="Inbox management">
+          <div className="inbox-manager-heading">
+            <div>
+              <p className="eyebrow">WEBHOOK INBOXES</p>
+              <label htmlFor="inbox-selector">Viewing: {selectedInbox?.name || (selectedInboxId ? 'Selected inbox' : 'All inboxes')}</label>
+            </div>
+            <div className="inbox-manager-actions">
+              <select
+                id="inbox-selector"
+                value={selectedInboxId}
+                onChange={handleInboxChange}
+                disabled={isLoadingInboxes}
+              >
+                <option value="">All inboxes</option>
+                {inboxes.map((inbox) => (
+                  <option key={inbox.id} value={inbox.id}>{inbox.name || 'Unnamed inbox'}</option>
+                ))}
+              </select>
+              <button
+                className="inbox-secondary-button"
+                type="button"
+                onClick={handleReloadInboxes}
+                disabled={isLoadingInboxes}
+              >
+                {isLoadingInboxes ? 'Loading…' : 'Reload inboxes'}
+              </button>
+              <button
+                className="refresh-button inbox-create-toggle"
+                type="button"
+                onClick={() => {
+                  setIsCreateFormOpen((open) => !open)
+                  setInboxError('')
+                  setInboxNotice('')
+                }}
+              >
+                {isCreateFormOpen ? 'Cancel' : 'Create inbox'}
+              </button>
+            </div>
+          </div>
+          {inboxError && <div className="error-banner inbox-message" role="alert">{inboxError}</div>}
+          {isCreateFormOpen && (
+            <form className="inbox-create-form" onSubmit={handleCreateInbox}>
+              <label htmlFor="new-inbox-name">Inbox name</label>
+              <input
+                id="new-inbox-name"
+                type="text"
+                value={inboxName}
+                onChange={(event) => setInboxName(event.target.value)}
+                maxLength={120}
+                placeholder="Payments staging"
+                required
+                disabled={isCreatingInbox}
+              />
+              <button className="refresh-button" type="submit" disabled={isCreatingInbox || !inboxName.trim()}>
+                {isCreatingInbox ? 'Creating…' : 'Create inbox'}
+              </button>
+            </form>
+          )}
+          {inboxNotice && <p className="inbox-notice" role="status">{inboxNotice}</p>}
+          {createdWebhookUrl && (
+            <div className="webhook-url-card">
+              <label htmlFor="created-webhook-url">Webhook URL — copy it now</label>
+              <code id="created-webhook-url" className="webhook-url-value">{createdWebhookUrl}</code>
+              <button className="inbox-secondary-button" type="button" onClick={handleCopyWebhookUrl}>
+                Copy URL
+              </button>
+              {copyNotice && <span className="copy-notice" role="status">{copyNotice}</span>}
+            </div>
+          )}
+        </section>
         <section className="dashboard-heading">
           <div>
-            <p className="eyebrow">INBOX / DEMO</p>
+            <p className="eyebrow">INBOX / {selectedInbox?.name || (selectedInboxId ? 'SELECTED' : 'ALL')}</p>
             <h1>Webhook events</h1>
-            <p className="subtitle">Capture incoming requests and inspect every detail.</p>
+            <p className="subtitle">Capture incoming requests and inspect each inbox's events.</p>
           </div>
           <button className="refresh-button" type="button" onClick={handleRefresh} disabled={isRefreshing}>
             <span aria-hidden="true">↻</span>
@@ -289,9 +501,13 @@ function EventDashboard({
         ) : events.length === 0 && !apiError ? (
           <div className="state-card empty-state">
             <span className="empty-icon" aria-hidden="true">⇢</span>
-            <h3>Waiting for your first webhook</h3>
-            <p>Send a JSON POST request to the demo inbox endpoint to see it here.</p>
-            <code>POST /api/inboxes/demo/webhooks</code>
+            <h3>{selectedInbox ? `No events in ${selectedInbox.name || 'this inbox'} yet` : 'Waiting for your first webhook'}</h3>
+            <p>Create an inbox, copy its webhook URL, and send it a POST request to see the captured event here.</p>
+            {inboxes.length === 0 && (
+              <button className="inbox-empty-create" type="button" onClick={() => setIsCreateFormOpen(true)}>
+                Create your first inbox
+              </button>
+            )}
           </div>
         ) : events.length > 0 ? (
           <div className="events-layout">
@@ -308,6 +524,9 @@ function EventDashboard({
                     <span className={`method-badge method-${event.method.toLowerCase()}`}>{event.method}</span>
                     <time dateTime={event.receivedAt}>{formatTimestamp(event.receivedAt)}</time>
                   </div>
+                  <span className="event-inbox-name">
+                    {inboxes.find((inbox) => inbox.id === event.inboxId)?.name || `Inbox ${event.inboxId.slice(0, 8)}`}
+                  </span>
                   <code className="event-path">{event.path}</code>
                   <span className="payload-preview">{getPayloadPreview(event.body)}</span>
                 </button>

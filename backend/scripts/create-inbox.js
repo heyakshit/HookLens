@@ -1,7 +1,7 @@
 import 'dotenv/config';
-import { createHash, randomBytes } from 'node:crypto';
 import { existsSync, unlinkSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { generateInboxToken, hashInboxToken } from '../src/lib/inbox-token.js';
 import { prisma } from '../src/lib/prisma.js';
 
 const tokenFilePath = fileURLToPath(new URL('../.env.local', import.meta.url));
@@ -11,8 +11,8 @@ if (existsSync(tokenFilePath)) {
 }
 
 const name = process.argv.slice(2).join(' ').trim() || 'Local development inbox';
-const token = randomBytes(32).toString('base64url');
-const tokenHash = createHash('sha256').update(token, 'utf8').digest('hex');
+const token = generateInboxToken();
+const tokenHash = hashInboxToken(token);
 
 writeFileSync(tokenFilePath, `HOOKLENS_INBOX_TOKEN=${token}\n`, {
   encoding: 'utf8',

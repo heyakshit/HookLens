@@ -64,7 +64,7 @@ Milestone D — Frontend replay integration (backend browser-auth foundation com
 - [x] Add backend dashboard login, session check, and logout endpoints
 - [x] Add browser-session replay route while retaining backend-only replay-token authentication
 - [x] Verify password checking, session cookies, Origin checks, expiration, tampering, logout, and direct replay authentication
-- [x] Run the complete backend test suite: 89 tests passed
+- [x] Run the complete backend test suite after inbox integration: 94 tests passed
 - [x] Add frontend login, startup session verification, and logout using the browser-safe API
 - [x] Keep event fetching and polling gated behind authenticated session state
 - [x] Run frontend lint and production build
@@ -73,10 +73,23 @@ Milestone D — Frontend replay integration (backend browser-auth foundation com
 - [x] Display delivery status, HTTP status, response body/truncation, duration, timestamps, and errors
 - [x] Preserve replay progress/results in memory across session expiry while the request completes
 - [x] Run frontend lint and production build after replay integration
+- [x] Add authenticated inbox listing and creation without a database migration
+- [x] Reuse cryptographic token generation and SHA-256 hashing for dashboard and CLI inbox creation
+- [x] Generate one-time webhook URLs from the configured backend origin and actual server port
+- [x] Filter event listing by selected inbox while preserving the unfiltered endpoint
+- [x] Add frontend inbox creation, one-time URL display/copy, and inbox switching
+- [x] Add focused tests for auth, token uniqueness/hash storage, URL generation, and capture association
 
 ## Upcoming Tasks
 - [ ] Add a replay-history API and restore previous attempt results after a page reload
 
+## Inbox Integration Verification
+- Focused inbox API tests verify URL generation from backend port/bind configuration and capture association using injected database clients.
+- Live verification against the configured development database and already-running backend passed: dashboard login and inbox creation, URL token hash verification, webhook capture through the generated URL, inbox-scoped and all-inbox listing, and event detail retrieval.
+- Historical events remained visible. The configured development database did not contain an inbox named `DEMO`; the dashboard lists the actual existing inboxes rather than assuming a seeded demo inbox.
+- The live workflow created two synthetic inbox/event records. They were retained; no deletion or schema change was performed.
+- The React UI was linted and production-built, but no browser-driven visual test was performed.
+
 ## Verification Notes
-- Frontend lint and production build pass; the existing backend suite passes all 89 tests.
-- A live browser replay was not exercised for this frontend change. The local backend environment does not currently define `DASHBOARD_PASSWORD`, `DASHBOARD_SESSION_SECRET`, or `DASHBOARD_ORIGIN`; configure these before manual dashboard login and replay testing.
+- Frontend lint and production build pass. The complete backend suite passes all 94 tests. The first sandboxed attempt failed because Node's test runner could not spawn child processes (`EPERM`); the elevated rerun completed successfully.
+- A live browser-driven UI test was not performed. The authenticated local API workflow was tested against the configured running backend; frontend behavior was checked with lint and production build.

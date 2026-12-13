@@ -14,7 +14,7 @@ HookLens aims to simplify this process by providing a centralized platform to ca
 
 ## Planned Features
 
-- Create named inboxes and configurable public webhook endpoints.
+- Configure public webhook endpoints for created inboxes.
 - Replay captured requests to configurable destination URLs.
 - Record replay status codes, response bodies, duration, and errors.
 - View replay attempts and their outcomes.
@@ -24,6 +24,8 @@ HookLens aims to simplify this process by providing a centralized platform to ca
 Webhook captures, event lists, and event details are persisted in the development Supabase PostgreSQL database. Event retrieval is newest-first and omits raw request bytes; sensitive headers are redacted. See [docs/WEBHOOK_CAPTURE.md](./docs/WEBHOOK_CAPTURE.md) for setup and Postman instructions.
 
 The React dashboard supports password login through the backend's HttpOnly session cookie and can replay a selected event to an HTTP or HTTPS destination. It sends the destination and optional Authorization/X-API-Key replacements through the browser-authenticated route; the backend uses the original captured method and request bytes. Replay delivery status, response details, timing, and safe error codes are shown in the event detail view. The backend-only replay token remains server-side. Configure `DASHBOARD_PASSWORD`, `DASHBOARD_SESSION_SECRET`, and `DASHBOARD_ORIGIN` in ignored `backend/.env`; see [docs/REPLAY_SECURITY.md](./docs/REPLAY_SECURITY.md).
+
+Authenticated dashboard users can create named inboxes, copy a one-time webhook URL, and switch the event list between inboxes. The raw receiving token is generated with Node's cryptographic random source; only its SHA-256 hash is stored. By default, generated URLs use the backend bind address and actual `PORT` (default `127.0.0.1:5000`), not Vite's port. Set `WEBHOOK_BASE_URL` in ignored `backend/.env` to advertise a public HTTP(S) origin for deployment. See [docs/WEBHOOK_CAPTURE.md](./docs/WEBHOOK_CAPTURE.md) for Postman instructions.
 
 The replay-attempt migration was applied to the configured development Supabase database on 13 December 2026. Prisma reports the schema up to date, and the `ReplayAttempt` table, `ReplayStatus` enum, expected columns/index, and restrictive event foreign key were verified. An end-to-end replay to the local receiver returned API HTTP 201 and delivery status `SUCCEEDED` with receiver HTTP 200; the same attempt remained in Supabase after a graceful backend restart.
 

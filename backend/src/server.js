@@ -1,9 +1,9 @@
 import 'dotenv/config';
 import app from './app.js';
 import { prisma } from './lib/prisma.js';
-import { getServerBinding } from './lib/server-binding.js';
+import { getServerBinding, getServerPort } from './lib/server-binding.js';
 
-const port = Number(process.env.PORT) || 5000;
+const port = getServerPort();
 const { host } = getServerBinding();
 
 const server = app.listen(port, host, () => {

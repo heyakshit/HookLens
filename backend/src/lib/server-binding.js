@@ -1,5 +1,13 @@
 const LOCAL_BIND_ADDRESS = '127.0.0.1';
 
+export function getServerPort(env = process.env) {
+  const port = Number(env.PORT) || 5000;
+  if (!Number.isInteger(port) || port < 1 || port > 65_535) {
+    throw new Error('PORT must be an integer between 1 and 65535.');
+  }
+  return port;
+}
+
 export function getServerBinding(env = process.env) {
   const localOnly = env.API_LOCAL_ONLY;
   if (localOnly === undefined) {

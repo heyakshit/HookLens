@@ -17,7 +17,19 @@ export function createEventsRouter({ prismaClient = prisma } = {}) {
   const router = Router();
 
   router.get('/', async (req, res) => {
+    const { inboxId } = req.query;
+    if (inboxId !== undefined && (
+      typeof inboxId !== 'string'
+      || !UUID_PATTERN.test(inboxId)
+    )) {
+      return res.status(400).json({
+        status: 'error',
+        message: 'inboxId must be a valid UUID.',
+      });
+    }
+
     const records = await prismaClient.webhookEvent.findMany({
+      ...(inboxId ? { where: { inboxId } } : {}),
       orderBy: { receivedAt: 'desc' },
       take: MAX_EVENTS,
     });

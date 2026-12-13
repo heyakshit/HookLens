@@ -1,5 +1,7 @@
 import express, { Router } from 'express';
 import { clearDashboardSessionCookie, getDashboardCookieValue, setDashboardSessionCookie } from '../lib/dashboard-auth.js';
+import { prisma } from '../lib/prisma.js';
+import { createDashboardInboxesRouter } from './dashboard-inboxes.routes.js';
 import { createReplaysRouter } from './replays.routes.js';
 import { dashboardAuth } from '../middleware/dashboard-auth.middleware.js';
 
@@ -7,7 +9,10 @@ const LOGIN_JSON_LIMIT = '4kb';
 
 export function createDashboardRouter({
   auth = dashboardAuth,
+  prismaClient = prisma,
   replayAttemptService,
+  tokenFactory,
+  webhookBaseUrlProvider,
 } = {}) {
   const router = Router();
 
@@ -67,6 +72,13 @@ export function createDashboardRouter({
     clearDashboardSessionCookie(res, auth.sessionManager);
     res.status(204).end();
   });
+
+  router.use('/inboxes', createDashboardInboxesRouter({
+    auth,
+    prismaClient,
+    ...(tokenFactory ? { tokenFactory } : {}),
+    ...(webhookBaseUrlProvider ? { webhookBaseUrlProvider } : {}),
+  }));
 
   router.use(createReplaysRouter({
     authenticate: auth.authenticateReplay,
