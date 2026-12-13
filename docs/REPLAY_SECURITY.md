@@ -64,16 +64,20 @@ Set `REPLAY_API_TOKEN` in ignored `backend/.env` (loaded by the existing `dotenv
 
 ### Step 3E migration and manual verification
 
-The replay migration is `backend/prisma/migrations/20261211000000_add_replay_attempts/migration.sql`. A read-only `prisma migrate status` check on 13 December 2026 reported it pending on the configured development Supabase database. A read-only PostgreSQL catalog query confirmed that `public."ReplayAttempt"` and the `public."ReplayStatus"` enum are both absent. No migration was applied and no database writes were performed during this check. The SQL is additive: it creates the enum, table, event/start-time index, and restrictive event foreign key.
+The replay migration is `backend/prisma/migrations/20261211000000_add_replay_attempts/migration.sql`. The initial read-only check found it pending and both database objects absent. After explicit project-owner approval, `npm exec prisma -- migrate deploy` was run from `backend/`; Prisma 7 used `DIRECT_URL`. Deployment succeeded. A subsequent `npm exec prisma -- migrate status` reported that the schema was up to date.
 
-After explicit review and approval, the safe application command is `npm exec prisma -- migrate deploy` from `backend/`; Prisma 7 reads the migration connection from `DIRECT_URL`. Then run `npm exec prisma -- migrate status` and repeat the catalog check. `migrate deploy` applies pending migrations without a shadow database. Do not use `migrate reset` or `db push`; no migration is run by automated tests. Until this migration is applied and verified, do not treat replay persistence as database-verified.
+Read-only catalog checks confirmed the `ReplayStatus` labels (`IN_PROGRESS`, `SUCCEEDED`, `HTTP_ERROR`, `TRANSPORT_ERROR`, `TIMED_OUT`), all 11 expected `ReplayAttempt` columns and their types, the `ReplayAttempt_eventId_startedAt_idx` index on event and descending start time, and `ReplayAttempt_eventId_fkey` referencing `WebhookEvent` with `ON DELETE RESTRICT`. No reset, `db push`, manual SQL application, or destructive operation was used. The migration creates the enum and table, adds the index, and adds the restrictive foreign key; it does not alter existing webhook rows.
 
-#### Manual end-to-end procedure (after migration approval)
+The schema migration and an end-to-end replay persistence check have both been verified. On 13 December 2026, a synthetic JSON POST was captured through the existing inbox endpoint and replayed to the local `/inspect` receiver. The authenticated API returned HTTP 201 with `SUCCEEDED` and receiver HTTP 200. The receiver confirmed the original `POST`, payload, and `X-Replay-Test: step-3e` header; replay authorization and cookie headers were absent. A read-only Supabase query confirmed the matching event ID, attempt ID, status, HTTP response status, response body, duration, and start/completion timestamps. After a graceful backend restart, a read-only query found the same attempt ID with its original status and timestamps; the event API also continued returning the original event without `rawBody`.
+
+During this run, a backend process that did not inherit `REPLAY_API_TOKEN` returned HTTP 503 before creating an attempt. The successful run explicitly supplied `REPLAY_API_TOKEN` and `ALLOW_LOCAL_REPLAY=true` to the development server process from the ignored local configuration. Ensure the running process receives both settings; do not expose their values in logs or frontend configuration.
+
+#### Manual end-to-end procedure and verification record
 
 1. In ignored `backend/.env`, configure `NODE_ENV=development`, `ALLOW_LOCAL_REPLAY=true`, and a private `REPLAY_API_TOKEN` of at least 32 bytes. Keep `API_LOCAL_ONLY=true`; never place the replay token in a Vite variable or paste it into logs.
 2. Start the receiver in one terminal with `cd testing/receiver` then `npm start`. It listens on `127.0.0.1:6000`.
 3. Start HookLens in another terminal with `cd backend` then `npm run dev`.
-4. Provision or reuse a development inbox with `npm run inbox:create -- "Step 3E verification"`. Keep the receiving token local; the provisioning command stores it in ignored `backend/.env.local`.
+4. If no local inbox token file exists, provision a development inbox with `npm run inbox:create -- "Step 3E verification"`. If `backend/.env.local` already exists, reuse that inbox/token and skip the provisioning command; the script refuses to overwrite an existing token file.
 5. In Postman, POST JSON to `http://127.0.0.1:5000/api/inboxes/<receiving-token>/webhooks` with `Content-Type: application/json`, a safe test header such as `X-Replay-Test: step-3e`, and a synthetic JSON body. Record the returned `eventId`.
 6. GET `http://127.0.0.1:5000/api/events/<event-id>` and confirm the method, safe headers, and body. The response must omit `rawBody` and redact credential-like headers.
 7. POST to `http://127.0.0.1:5000/api/events/<event-id>/replays` with `Authorization: Bearer <local-replay-token>` and JSON `{"destinationUrl":"http://127.0.0.1:6000/inspect"}`. The API should return `201` with a safe attempt envelope. `/inspect` should show the original method/body and safe headers; transport-controlled headers are reconstructed and sensitive headers are filtered.
@@ -88,7 +92,7 @@ After explicit review and approval, the safe application command is `npm exec pr
    LIMIT 10;
    ```
 
-10. Restart the backend, query the same row by its attempt `id`, and confirm its status and timestamps remain present. There is no replay-history GET route yet, so persistence across restart is verified through the database rather than the API.
+10. Restart the backend, query the same row by its attempt `id`, and confirm its status and timestamps remain present. There is no replay-history GET route yet, so persistence across restart is verified through the database rather than the API. This base `/inspect` workflow and restart check passed on 13 December 2026. The other status, slow, and timeout endpoints remain available for separate delivery-outcome tests.
 
 Use only synthetic payloads and test credentials with the local receiver; `/inspect` echoes received headers. Its supported paths are `/success`, `/created`, `/bad-request`, `/unauthorized`, `/server-error`, `/slow`, `/timeout`, and `/inspect`.
 
@@ -102,4 +106,4 @@ The validator, transport, and replay service tests use injected DNS/results and 
 npm test
 ```
 
-The 80-test backend suite currently covers replay preparation and delivery, authentication, injected persistence outcomes, destination/IP validation, pinned transport, webhook capture redaction, and event list/detail redaction. These are automated tests with injected database clients; they do not establish live Supabase persistence. Persistence across a backend restart and the end-to-end receiver workflow remain pending migration approval and database-backed verification.
+The backend automated suite previously completed with 80 passing tests covering replay preparation and delivery, authentication, injected persistence outcomes, destination/IP validation, pinned transport, webhook capture redaction, and event list/detail redaction. Those tests use injected database clients. The separate live Supabase check recorded above verified one successful `/inspect` replay and persistence of that same attempt across a backend restart; it did not exercise every HTTP error, timeout, or connection-failure outcome against Supabase.

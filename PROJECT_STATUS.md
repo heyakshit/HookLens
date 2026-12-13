@@ -4,7 +4,7 @@
 **Last Updated:** 13 December 2026
 
 ## Current Phase
-Milestone C — Backend replay verification (Step 3E)
+Milestone C — Backend replay verification complete (Step 3E)
 
 ## Completed
 - [x] Project directory created
@@ -57,9 +57,10 @@ Milestone C — Backend replay verification (Step 3E)
 - [x] Run the complete backend automated suite: 80 tests passed
 - [x] Add injected-Prisma regression coverage for webhook capture and event list/detail redaction
 - [x] Check the replay migration state and confirm its table and enum are not present in development Supabase
+- [x] Apply the replay-attempt migration after project-owner approval
+- [x] Verify Prisma migration status and the ReplayStatus enum, ReplayAttempt columns, index, and restrictive foreign key
+- [x] Capture a synthetic webhook, replay it to the local receiver, and verify the persisted attempt in Supabase
+- [x] Restart the backend and verify the same ReplayAttempt and original event remain available
 
 ## Upcoming Tasks
-- [ ] Review and apply the replay-attempt migration to the development database
-- [ ] After migration approval/application, test replay persistence against Supabase, including survival across backend restarts
-- [ ] Run the documented local receiver workflow against the database-backed replay API
 - [ ] Begin frontend replay integration after backend verification is complete
