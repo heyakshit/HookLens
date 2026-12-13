@@ -18,7 +18,7 @@ Build a webhook inspection, debugging, and replay platform.
 - Avoid unnecessary complexity.
 
 ## Local Frontend and Backend Integration
-- The Vite development server proxies `/api` requests to `http://localhost:5000`.
+- At initial frontend/backend integration, the Vite development server proxied `/api` requests to `http://localhost:5000`. Step 3D changed the proxy target to `http://127.0.0.1:5000` to match the backend's IPv4 loopback binding.
 - The React app uses relative `/api` paths, so local development does not need separate CORS configuration.
 - The frontend polls the events API every three seconds to display newly captured requests.
 
@@ -68,7 +68,7 @@ Build a webhook inspection, debugging, and replay platform.
 - HTTP `Host` retains the validated destination hostname and port. HTTPS keeps certificate validation enabled, checks the certificate against the original hostname/IP, sends SNI for DNS names, and omits SNI for IP literals.
 - Use one request with no automatic redirects, proxy configuration, retries, or pooled sockets. Redirect responses are returned as HTTP responses without contacting their `Location`. Hop-by-hop, connection-nominated, host, transfer-encoding, and content-length input headers are removed or reconstructed. Response compression is requested as identity and not decompressed.
 - The transport has a 10-second overall timeout and retains at most 16,384 response bytes, matching the replay response field's database limit. It counts received bytes independently of declared `Content-Length`; partial response details are returned with timeout/transport outcomes when available.
-- The transport was tested as an isolated library and against the local receiver. Step 3C now calls it through the replay service; an API route and ReplayAttempt persistence remain pending, so the full replay workflow is not available.
+- At the end of Step 3B.2, the transport had been tested as an isolated library and against the local receiver; the later Step 3C service and Step 3D API/persistence work are recorded below.
 
 ## Replay Orchestration Service (Milestone C, Step 3C)
 - `src/services/replay.service.js` exports `executeReplay({ eventId, destinationUrl, replacementHeaders })` and is independent of Express. It retrieves the selected event from PostgreSQL and selects only `id`, `method`, `headers`, and `rawBody`.
@@ -76,7 +76,18 @@ Build a webhook inspection, debugging, and replay platform.
 - Outgoing headers are built by `src/lib/replay-headers.js`. It drops Authorization, Cookie, API/auth credentials, HookLens receiving-token headers, redacted placeholders, proxy headers, standard hop-by-hop headers, connection-nominated headers, and transport-controlled headers. Safe application headers are preserved.
 - The only replacement credentials allowed are case-insensitive `authorization` and `x-api-key`. Names and values are validated; duplicate names and all other replacements are rejected with value-free messages. Replacements are neither persisted nor logged, and matching replacement values are removed from response bodies and error codes returned by the service.
 - Destination validation and outbound requests reuse `destination-url.js` and `pinned-http-transport.js` directly. HTTP 2xx responses map to `SUCCEEDED`; other HTTP statuses map to `HTTP_ERROR`; the transport's timeout and transport-error kinds map to `TIMED_OUT` and `TRANSPORT_ERROR`.
-- The service returns a sanitized result with status, HTTP status, bounded response text and truncation flag, duration, sanitized error code, and timestamps. It does not create or update `ReplayAttempt`; persistence, route/auth integration, and frontend integration are later work.
+- At the end of Step 3C, the service returned a sanitized result with status, HTTP status, bounded response text and truncation flag, duration, sanitized error code, and timestamps, without creating or updating `ReplayAttempt`. Step 3D adds persistence and route/auth integration as recorded below; frontend integration remains later work.
+
+## Replay Persistence and API (Milestone C, Step 3D)
+- `replay.service.js` separates `prepareReplay()` from `executePreparedReplay()`. Preparation loads the event once, validates and resolves the destination once, and keeps the exact validated destination and request data in private in-memory state. Prepared execution reuses that state and the pinned transport; `executeReplay()` remains as a convenience wrapper.
+- `replay-attempt.service.js` creates an `IN_PROGRESS` row before delivery and updates it with the final outcome afterward. No database transaction stays open during network I/O. HTTP errors, transport errors, and timeouts are persisted as completed attempts. If the process stops between writes, the row may remain `IN_PROGRESS` with an ambiguous outcome; a failed final database update returns an error and is not reported as a successfully persisted attempt.
+- The stored destination is sanitized from the same validated URL used by transport. URL credentials, sensitive query values, credential-like path values, and occurrences of the supplied replacement credential values are removed or redacted. This sanitizer is for persistence only and never changes the delivery target. Replacement credentials are not stored; response text and error codes are bounded and scrubbed before persistence.
+- `POST /api/events/:id/replays` is a synchronous backend-only endpoint. It accepts only `destinationUrl` and optional validated `replacementHeaders`, rejects caller-provided `body`/`rawBody`, and returns `201 { attempt }` when the attempt is persisted. A delivery failure is represented by the attempt status rather than an HTTP error response.
+- The route uses a backend-only bearer token from `REPLAY_API_TOKEN`, at least 32 UTF-8 bytes, compared as fixed-size SHA-256 digests with `timingSafeEqual`. It is never placed in a Vite variable. Authentication runs before the route JSON parser and before event lookup. The route body limit is 8 KB.
+- The shared sensitive-header classifier is applied before event storage, during list/detail serialization, and when preparing outbound replay headers. Credential-like custom names are redacted/filtered, and redacted placeholders are never forwarded. Replacement Authorization and X-API-Key values remain supported.
+- Destination replacement-credential scrubbing compares decoded URL path/query components and their nested percent-encoded forms before persistence. Only the sanitized copy is stored; delivery continues to use the unchanged validated destination.
+- The backend binds to `127.0.0.1` by default. Setting `API_LOCAL_ONLY=false` requires an explicit `API_HOST`; this is an explicit deployment choice. Vite targets `127.0.0.1:5000` so local proxy behavior remains consistent.
+- The replay route requires migration `20261211000000_add_replay_attempts` to be applied. This step did not apply it to Supabase; deployment remains a separate reviewed action. No replay UI or replay-history retrieval endpoint is included.
 
 ## MVP Scope
 1. Capture incoming webhooks.

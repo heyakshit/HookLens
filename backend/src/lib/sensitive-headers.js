@@ -11,8 +11,17 @@ const SENSITIVE_HEADERS = new Set([
   'x-webhook-token',
 ]);
 
+// Match credential concepts anywhere in a custom header name so variants
+// such as X-Webhook-Secret or X-Partner-Signature receive the same treatment
+// as the well-known names above. False positives are safer than forwarding a
+// credential-like header during replay.
+const SENSITIVE_HEADER_NAME_PATTERN = /authorization|auth|token|secret|api[-_]?key|access[-_]?key|private[-_]?key|signature|credential|password|passwd|cookie|session/i;
+
 export function isSensitiveHeader(name) {
-  return typeof name === 'string' && SENSITIVE_HEADERS.has(name.toLowerCase());
+  if (typeof name !== 'string') return false;
+  const normalizedName = name.toLowerCase();
+  return SENSITIVE_HEADERS.has(normalizedName)
+    || SENSITIVE_HEADER_NAME_PATTERN.test(normalizedName);
 }
 
 export function redactSensitiveHeaders(headers) {

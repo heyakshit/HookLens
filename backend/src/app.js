@@ -1,6 +1,7 @@
 import express from 'express';
 import eventsRoutes from './routes/events.routes.js';
 import healthRoutes from './routes/health.routes.js';
+import replaysRoutes from './routes/replays.routes.js';
 import webhooksRoutes from './routes/webhooks.routes.js';
 
 const app = express();
@@ -9,6 +10,8 @@ app.use('/api/inboxes/:token/webhooks', express.raw({
   type: () => true,
   limit: '100kb',
 }));
+// Replay auth and its smaller JSON parser must run before the general parser.
+app.use('/api', replaysRoutes);
 app.use(express.json({
   limit: '100kb',
   type: ['application/json', 'application/*+json'],

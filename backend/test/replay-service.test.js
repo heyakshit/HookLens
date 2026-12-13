@@ -5,13 +5,14 @@ import { ReplayStatus } from '../src/generated/prisma/enums.ts';
 import { validateDestinationUrl } from '../src/lib/destination-url.js';
 import { prepareReplayHeaders, validateReplacementHeaders } from '../src/lib/replay-headers.js';
 import { sendPinnedHttpRequest } from '../src/lib/pinned-http-transport.js';
+import { sanitizeDestinationUrl } from '../src/lib/sanitize-destination-url.js';
 import { createReplayService, ReplayServiceError } from '../src/services/replay.service.js';
 
 const EVENT_ID = 'f94c39c2-8f5a-4dcb-96e8-a8292e9f3c14';
 const OTHER_EVENT_ID = 'a94c39c2-8f5a-4dcb-96e8-a8292e9f3c14';
 const LOCAL_ENV = { NODE_ENV: 'development', ALLOW_LOCAL_REPLAY: 'true' };
 
-function createService({ event, findEvent, validateDestination, sendRequest, now } = {}) {
+function createService({ event, findEvent, validateDestination, sanitizeDestination, sendRequest, now } = {}) {
   const queries = [];
   const service = createReplayService({
     prismaClient: {
@@ -23,6 +24,7 @@ function createService({ event, findEvent, validateDestination, sendRequest, now
       },
     },
     validateDestination: validateDestination ?? (async () => ({ url: 'validated destination' })),
+    sanitizeDestination: sanitizeDestination ?? (() => 'http://receiver.example/hook'),
     sendRequest: sendRequest ?? (async () => ({
       kind: 'http_response',
       statusCode: 200,
@@ -171,6 +173,77 @@ test('preserves original JSON, text, empty, and binary request bytes and methods
   assert.deepEqual(received.map(({ method }) => method), ['POST', 'PUT', 'PATCH', 'DELETE']);
   assert.deepEqual(received.map(({ rawBody }) => rawBody), cases.map(({ rawBody }) => rawBody));
   assert.deepEqual(received.map(({ contentType }) => contentType), cases.map(({ type }) => type));
+});
+
+test('prepares once and reuses the same validated destination without a second DNS lookup', async () => {
+  let dnsCalls = 0;
+  let validatedDestination;
+  let receivedHost;
+  const server = createServer((request, response) => {
+    receivedHost = request.headers.host;
+    response.end('ok');
+  });
+  const address = await new Promise((resolve, reject) => {
+    server.once('error', reject);
+    server.listen(0, '127.0.0.1', () => resolve(server.address()));
+  });
+
+  try {
+    const service = createReplayService({
+      prismaClient: {
+        webhookEvent: {
+          findUnique: async () => ({
+            id: EVENT_ID,
+            method: 'POST',
+            headers: {},
+            rawBody: Buffer.from('payload'),
+          }),
+        },
+      },
+      validateDestination: async (url) => {
+        dnsCalls += 1;
+        validatedDestination = await validateDestinationUrl(url, {
+          env: LOCAL_ENV,
+          resolveHost: async () => [{ address: '127.0.0.1', family: 4 }],
+        });
+        return validatedDestination;
+      },
+      sendRequest: (destination, request) => {
+        assert.equal(destination, validatedDestination);
+        return sendPinnedHttpRequest(destination, request);
+      },
+    });
+    const prepared = await service.prepareReplay({
+      eventId: EVENT_ID,
+      destinationUrl: `http://localhost:${address.port}/hook`,
+    });
+    const preparedInfo = service.getPreparedReplayInfo(prepared);
+    assert.equal(preparedInfo.destinationUrl, `http://localhost:${address.port}/hook`);
+    const result = await service.executePreparedReplay(prepared);
+
+    assert.equal(result.status, ReplayStatus.SUCCEEDED);
+    assert.equal(dnsCalls, 1);
+    assert.equal(receivedHost, `localhost:${address.port}`);
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+  }
+});
+
+test('sanitizes sensitive query values and credential-like path segments for storage', async () => {
+  const destination = await validateDestinationUrl(
+    'https://example.test/hooks/token/path-token-value?api_key=api-secret&format=json&signature=sig-secret',
+    {
+      env: { NODE_ENV: 'production' },
+      resolveHost: async () => [{ address: '8.8.8.8', family: 4 }],
+    },
+  );
+  const sanitized = sanitizeDestinationUrl(destination);
+
+  assert.equal(sanitized, 'https://example.test/hooks/token/[REDACTED]?api_key=%5BREDACTED%5D&format=json&signature=%5BREDACTED%5D');
+  assert.equal(sanitized.includes('path-token-value'), false);
+  assert.equal(sanitized.includes('api-secret'), false);
+  assert.equal(sanitized.includes('sig-secret'), false);
+  assert.throws(() => sanitizeDestinationUrl({ url: destination.url }), /returned by validateDestinationUrl/);
 });
 
 test('filters unsafe original headers and preserves safe application headers', () => {
@@ -402,6 +475,25 @@ test('preserves truncation metadata and removes replacement credentials from res
   assert.equal(JSON.stringify(result).includes('very-secret-api-key'), false);
   assert.equal(JSON.stringify(result).includes('private request'), false);
   assert.equal(Object.hasOwn(result, 'rawBody'), false);
+});
+
+test('keeps sanitized response text within the persisted character limit', async () => {
+  const { service } = createService({
+    event: { id: EVENT_ID, method: 'POST', headers: {}, rawBody: Buffer.alloc(0) },
+    sendRequest: async () => ({
+      kind: 'http_response',
+      statusCode: 200,
+      responseBody: 'a'.repeat(16_384),
+      responseBodyTruncated: false,
+      durationMs: 1,
+    }),
+  });
+  const result = await service.executeReplay(validInput({
+    replacementHeaders: { 'x-api-key': 'a' },
+  }));
+
+  assert.equal([...result.responseBody].length, 16_384);
+  assert.equal(result.responseBodyTruncated, true);
 });
 
 test('redacts JSON-escaped, encoded, and decoded Basic-auth credential echoes', async () => {

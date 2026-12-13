@@ -2,7 +2,6 @@ import { Router } from 'express';
 import { prisma } from '../lib/prisma.js';
 import { redactSensitiveHeaders } from '../lib/sensitive-headers.js';
 
-const router = Router();
 const MAX_EVENTS = 500;
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -14,35 +13,41 @@ function toApiEvent(record) {
   return event;
 }
 
-router.get('/', async (req, res) => {
-  const records = await prisma.webhookEvent.findMany({
-    orderBy: { receivedAt: 'desc' },
-    take: MAX_EVENTS,
-  });
-  const events = records.map(toApiEvent);
-  res.json({ events, count: events.length });
-});
+export function createEventsRouter({ prismaClient = prisma } = {}) {
+  const router = Router();
 
-router.get('/:id', async (req, res) => {
-  if (!UUID_PATTERN.test(req.params.id)) {
-    return res.status(404).json({
-      status: 'error',
-      message: 'Webhook event not found.',
+  router.get('/', async (req, res) => {
+    const records = await prismaClient.webhookEvent.findMany({
+      orderBy: { receivedAt: 'desc' },
+      take: MAX_EVENTS,
     });
-  }
-
-  const record = await prisma.webhookEvent.findUnique({
-    where: { id: req.params.id },
+    const events = records.map(toApiEvent);
+    res.json({ events, count: events.length });
   });
 
-  if (!record) {
-    return res.status(404).json({
-      status: 'error',
-      message: 'Webhook event not found.',
+  router.get('/:id', async (req, res) => {
+    if (!UUID_PATTERN.test(req.params.id)) {
+      return res.status(404).json({
+        status: 'error',
+        message: 'Webhook event not found.',
+      });
+    }
+
+    const record = await prismaClient.webhookEvent.findUnique({
+      where: { id: req.params.id },
     });
-  }
 
-  res.json({ event: toApiEvent(record) });
-});
+    if (!record) {
+      return res.status(404).json({
+        status: 'error',
+        message: 'Webhook event not found.',
+      });
+    }
 
-export default router;
+    res.json({ event: toApiEvent(record) });
+  });
+
+  return router;
+}
+
+export default createEventsRouter();

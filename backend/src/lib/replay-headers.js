@@ -152,6 +152,7 @@ export function validateReplacementHeaders(replacementHeaders) {
     try {
       http.validateHeaderName(name);
       http.validateHeaderValue(name, value);
+      if (isRedactedPlaceholder(value)) throw new TypeError('Redacted values cannot be sent.');
     } catch {
       throw new ReplacementHeadersError(
         'INVALID_REPLACEMENT_HEADER_VALUE',

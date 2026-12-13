@@ -4,8 +4,6 @@ import { Prisma } from '../generated/prisma/client.ts';
 import { prisma } from '../lib/prisma.js';
 import { redactSensitiveHeaders } from '../lib/sensitive-headers.js';
 
-const router = Router();
-
 function parseBody(rawBody, contentType) {
   if (rawBody.length === 0) {
     return { databaseBody: Prisma.DbNull, responseBody: null };
@@ -56,44 +54,50 @@ function toApiEvent(record, responseBody) {
   };
 }
 
-router.post('/inboxes/:token/webhooks', async (req, res) => {
-  const tokenHash = createHash('sha256').update(req.params.token, 'utf8').digest('hex');
-  const inbox = await prisma.webhookInbox.findUnique({
-    where: { tokenHash },
-  });
+export function createWebhooksRouter({ prismaClient = prisma } = {}) {
+  const router = Router();
 
-  if (!inbox) {
-    return res.status(404).json({
-      status: 'error',
-      message: 'Webhook inbox not found.',
+  router.post('/inboxes/:token/webhooks', async (req, res) => {
+    const tokenHash = createHash('sha256').update(req.params.token, 'utf8').digest('hex');
+    const inbox = await prismaClient.webhookInbox.findUnique({
+      where: { tokenHash },
     });
-  }
 
-  const rawBody = Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0);
-  const contentType = req.get('content-type') ?? null;
-  const { databaseBody, responseBody } = parseBody(rawBody, contentType);
-  const headers = redactSensitiveHeaders(req.headers);
+    if (!inbox) {
+      return res.status(404).json({
+        status: 'error',
+        message: 'Webhook inbox not found.',
+      });
+    }
 
-  const savedEvent = await prisma.webhookEvent.create({
-    data: {
-      inboxId: inbox.id,
-      method: req.method,
-      path: '/api/inboxes/:token/webhooks',
-      contentType,
-      headers,
-      body: databaseBody,
-      rawBody,
-    },
+    const rawBody = Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0);
+    const contentType = req.get('content-type') ?? null;
+    const { databaseBody, responseBody } = parseBody(rawBody, contentType);
+    const headers = redactSensitiveHeaders(req.headers);
+
+    const savedEvent = await prismaClient.webhookEvent.create({
+      data: {
+        inboxId: inbox.id,
+        method: req.method,
+        path: '/api/inboxes/:token/webhooks',
+        contentType,
+        headers,
+        body: databaseBody,
+        rawBody,
+      },
+    });
+
+    const event = toApiEvent(savedEvent, responseBody);
+
+    res.status(201).json({
+      status: 'ok',
+      message: 'Webhook captured successfully.',
+      eventId: event.id,
+      event,
+    });
   });
 
-  const event = toApiEvent(savedEvent, responseBody);
+  return router;
+}
 
-  res.status(201).json({
-    status: 'ok',
-    message: 'Webhook captured successfully.',
-    eventId: event.id,
-    event,
-  });
-});
-
-export default router;
+export default createWebhooksRouter();
